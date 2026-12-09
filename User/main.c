@@ -1,73 +1,54 @@
 #include "stm32f10x.h"
 
-#define BEEP_ON()   (GPIOA->BSRR = GPIO_BSRR_BS8)
-#define BEEP_OFF()  (GPIOA->BSRR = GPIO_BSRR_BR8)
+typedef unsigned char uint8;
+typedef unsigned int  uint16;
 
-static void delay_ms(uint32_t ms)
+//??????
+void SoftDelay_ms(u16 ms)
 {
-    SysTick->LOAD = (SystemCoreClock / 1000U) - 1U;
-    SysTick->VAL  = 0U;
-    SysTick->CTRL = 0x00000005U;
-    while (ms > 0U)
-    {
-        while ((SysTick->CTRL & 0x00010000U) == 0U)
-        {
-        }
-        ms--;
-    }
-    SysTick->CTRL = 0U;
+    u16 i, j;
+    for(i = 0; i < ms; i++)
+        for(j = 0; j < 7200; j++);
 }
 
-static void beep_init(void)
+//PB5(R) PB0(G) PB1(B) ??IO????,?????
+void RGB_GPIO_Init(void)
 {
-    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;
-    GPIOA->CRH = (GPIOA->CRH & ~0x0000000FU) | 0x00000003U;
-    BEEP_OFF();
+    GPIO_InitTypeDef GPIO_InitStructure;
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB, ENABLE);
+
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0 | GPIO_Pin_1 | GPIO_Pin_5;
+    GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOB, &GPIO_InitStructure);
+
+    //??LED,??????(?????)
+    GPIO_SetBits(GPIOB, GPIO_Pin_0 | GPIO_Pin_1 | GPIO_Pin_5);
 }
 
-// ?? ·
-static void beep_dot(void)
+void RGB_Set(u8 r, u8 g, u8 b)
 {
-    BEEP_ON();
-    delay_ms(200);
-    BEEP_OFF();
-    delay_ms(200);
-}
-// ?? —
-static void beep_dash(void)
-{
-    BEEP_ON();
-    delay_ms(600);
-    BEEP_OFF();
-    delay_ms(200);
-}
+    if(r) GPIO_ResetBits(GPIOB, GPIO_Pin_5);
+    else  GPIO_SetBits(GPIOB, GPIO_Pin_5);
 
-static void beep_sos(void)
-{
-    // S ???
-    beep_dot();
-    beep_dot();
-    beep_dot();
-    delay_ms(600);
+    if(g) GPIO_ResetBits(GPIOB, GPIO_Pin_0);
+    else  GPIO_SetBits(GPIOB, GPIO_Pin_0);
 
-    // O ???
-    beep_dash();
-    beep_dash();
-    beep_dash();
-    delay_ms(600);
-
-    // S ???
-    beep_dot();
-    beep_dot();
-    beep_dot();
-    delay_ms(1000); // ?? SOS ??,???
+    if(b) GPIO_ResetBits(GPIOB, GPIO_Pin_1);
+    else  GPIO_SetBits(GPIOB, GPIO_Pin_1);
 }
 
 int main(void)
 {
-    beep_init();
+    RGB_GPIO_Init();
     while(1)
     {
-        beep_sos();
+        RGB_Set(1,0,0); SoftDelay_ms(300); //?
+        RGB_Set(0,1,0); SoftDelay_ms(300); //?
+        RGB_Set(0,0,1); SoftDelay_ms(300); //?
+        RGB_Set(1,1,0); SoftDelay_ms(300); //?
+        RGB_Set(1,0,1); SoftDelay_ms(300); //??
+        RGB_Set(0,1,1); SoftDelay_ms(300); //?
+        RGB_Set(1,1,1); SoftDelay_ms(300); //?
     }
 }

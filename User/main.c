@@ -1,323 +1,116 @@
-/* ==========================================================================
- * ?????? LED ????(K1)+ ??? / K2 ?????
- * ??:???????STM32F103VET6(??? uvprojx ? STM32F103ZE,HD ??)
- * ????:«??_??????_2020-05-06»? 2 ?(?? / LED)?? 3 ?(???)
- *
- * ???????:
- *   K1   = PA0   ? 1K ?????,??? 4.7K ??? GND?104 ??? GND,
- *                ?????? 3V3  -> ??????(???,???)
- *   K2   = PC13  ??? K1          -> ??????(???)
- *   BEEP = PA8   ? 1K ? NPN(Q4/S8050) ??,??????? 3V3
- *                -> PA8 = 1 ?,PA8 = 0 ??
- *   LED  = ???? RGB ?(RGBLED_5MM):R=PB5?G=PB0?B=PB1,??? 3V3
- *                -> ???????????????
- *
- * ??:??? K1,??????? / ????????,???????;
- *       ??? K2,?????? / ?????????,????????
- *       ??????;20ms ?? + ???,?????????
- *
- * ? ?????????(??)
- *   1) EXTI0 ????:K1(PA0) ?????,? EXTI0_IRQHandler ???
- *      g_k1_irq ???? EXTI->PR;LED ??????????????????
- *      —— ????????? LED ?????,???????? K1?
- *   2) SysTick ??:??????? COUNTFLAG?25us ?????,?
- *      SysTick_Handler ????? PWM ???? 1ms ???? g_flag_1ms?
- *   3) ???????? main.c ?,?????? startup_stm32f10x_hd.s
- *      ? EXPORT ... [WEAK] ??????;???? Keil ?????
- *      ??:User\stm32f10x_it.c ??????,?????????,
- *      ??????? SysTick_Handler,???????
- *   ??:ISR ???,???? PWM / ??? / ????;???????
- *        ??????????????????????
- *
- * ???:?? PWM ???? R/G/B ????,? HSV ???????
- *         ? -> ? -> ? -> ? -> ? -> ?? -> ?,???/???? 1?
- *         ???,?????,???? = ???????????
- *         64 ? × 25us = 1.6ms ??(? 625Hz),??????
- *         ?? SysTick ?????? GPIOB->BSRR ?????
- *         (???=??=?,???=??=?)?
- *
- * ??:????????,??? FWLib ???????(????)?
- *       ?:?? ARMCC ???? libattrs.map,Keil ?????? L6366E/L6242E;
- *       ??? Linker Misc controls ??? mc_w.l(Cortex-M3 microlib,?????)?
- * ??:UTF-8?Keil ?????????,??? ANSI/GBK ??,??????
- *
- * ????:RAINBOW_MS ????????,TICK_US/PWM_STEPS ?? PWM ??,
- *           KEY_DEBOUNCE_MS ????????????
- * ========================================================================== */
-
 #include "stm32f10x.h"
 
-/* ---------------------------- ????? ---------------------------- */
-#define KEY_DEBOUNCE_MS   20U      /* ????????(ms) */
+/*=============================================================================
+ * key_control.c  --  STM32F103 USART1, echo ONLY the last digit of a burst
+ *
+ * Pins (FireBear / é‡Žç« æŒ‡å—è€…):
+ *   USART1 : PA9 = TX, PA10 = RX, 115200-8-N-1
+ *
+ * Behaviour:
+ *   Send a burst of digits (e.g. "123" or "234"), MCU replies with ONLY
+ *   the LAST digit received ("123" -> "3", "234" -> "4").
+ *   Non-digit characters (including CR/LF) are ignored.
+ *
+ * Implementation:
+ *   RXNE interrupt  : keep overwriting g_last_digit with each digit.
+ *   IDLE interrupt  : bus idle for one frame => burst finished => send it back.
+ *   No timer used. USART1 configured by registers, no stm32f10x_usart.c needed.
+ *===========================================================================*/
 
-#define TICK_US           25U                     /* SysTick ????(us) */
-#define TICKS_PER_MS      (1000U / TICK_US)      /* 40 ??? = 1ms */
-#define PWM_STEPS         64U                     /* ?? PWM ??,64×25us=1.6ms */
-#define PWM_FULL          PWM_STEPS              /* ????(= ??) */
-#define HUE_MAX           (6U * PWM_STEPS)       /* 6 ????,? 384 ? */
-#define RAINBOW_MS        8U                     /* ? 8ms ?????,??? 3.1s */
+#define DEBUG_USART      USART1
 
-/* ????? */
-#define KEY1_BIT          (1UL << 0)    /* PA0  -> EXTI0 ???? */
-#define KEY2_BIT          (1UL << 13)   /* PC13 -> 1ms ????   */
-#define EXTI_LINE_K1      (1UL << 0)    /* EXTI0 */
+/* APB2 = 72MHz, USARTDIV = 72000000 / (16 * 115200) = 39.0625 -> BRR = 0x0271 */
+#define USART1_BRR_115200  ((uint16_t)0x0271)
 
-/* ?????? */
-#define BEEP_BIT          (1UL << 8)    /* PA8  */
+/* Only the last received digit is kept */
+static volatile char    g_last_digit = 0;
+static volatile uint8_t g_has_digit  = 0;
 
-/* ?:?? RGB,????? */
-#define LED_R_BIT         (1UL << 5)   /* PB5 */
-#define LED_G_BIT         (1UL << 0)   /* PB0 */
-#define LED_B_BIT         (1UL << 1)   /* PB1 */
-#define LED_BITS          (LED_R_BIT | LED_G_BIT | LED_B_BIT)
-
-#define BEEP_ON()         (GPIOA->BSRR = BEEP_BIT)   /* PA8 = 1 ? */
-#define BEEP_OFF()        (GPIOA->BRR  = BEEP_BIT)   /* PA8 = 0 ? */
-#define LED_ALL_OFF()     (GPIOB->BSRR = LED_BITS)   /* ????? -> ?? */
-/* -------------------------------------------------------------------- */
-
-/* ?????? */
-typedef struct {
-    uint8_t  last_raw;   /* ?????????? */
-    uint8_t  fired;      /* ?????????,???? */
-    uint16_t hold_ms;    /* ?????????? */
-} KeyState;
-
-static KeyState k1, k2;   /* ???????? */
-
-/* --------------- ISR ?????????,?? volatile --------------- */
-static volatile uint8_t  g_led_on    = 0U;   /* ?:0 = ?,1 = ???? */
-static volatile uint8_t  g_duty_r    = 0U;   /* ???????,ISR ?? */
-static volatile uint8_t  g_duty_g    = 0U;
-static volatile uint8_t  g_duty_b    = 0U;
-static volatile uint8_t  g_flag_1ms  = 0U;   /* SysTick ??? 1ms ?? */
-static volatile uint8_t  g_k1_irq    = 0U;   /* EXTI0 ?????? */
-static volatile uint8_t  g_phase     = 0U;   /* ?? PWM ??(ISR ?) */
-static volatile uint16_t g_tick_cnt  = 0U;   /* ????(ISR ?) */
-
-/* ?????? */
-static uint16_t g_hue    = 0U;
-static uint16_t g_hue_ms = 0U;
-
-/* --------------------- SysTick ????(????) --------------------- */
-static void SysTick_Init(void)
+/*---------------- USART1 init (register based) ----------------*/
+static void USART1_Init(void)
 {
-    /* 25us ???:SystemCoreClock/(1000000/TICK_US) - 1(72MHz ?? 1799) */
-    SysTick->LOAD = SystemCoreClock / (1000000UL / TICK_US) - 1UL;
-    SysTick->VAL  = 0UL;
-    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk         /* HCLK ???? */
-                  | SysTick_CTRL_TICKINT_Msk            /* ?? SysTick ?? */
-                  | SysTick_CTRL_ENABLE_Msk;            /* ????? */
+    GPIO_InitTypeDef gpio;
+    NVIC_InitTypeDef nvic;
+
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA |
+                           RCC_APB2Periph_USART1 |
+                           RCC_APB2Periph_AFIO, ENABLE);
+
+    /* PA9 -> TX, alternate push-pull */
+    gpio.GPIO_Pin   = GPIO_Pin_9;
+    gpio.GPIO_Mode  = GPIO_Mode_AF_PP;
+    gpio.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOA, &gpio);
+
+    /* PA10 -> RX, floating input */
+    gpio.GPIO_Pin  = GPIO_Pin_10;
+    gpio.GPIO_Mode = GPIO_Mode_IN_FLOATING;
+    GPIO_Init(GPIOA, &gpio);
+
+    /* 115200-8-N-1, RXNE + IDLE interrupts */
+    DEBUG_USART->BRR = USART1_BRR_115200;
+    DEBUG_USART->CR3 = 0x0000;
+    DEBUG_USART->CR2 = 0x0000;
+    DEBUG_USART->CR1 = USART_CR1_UE   | USART_CR1_TE |
+                       USART_CR1_RE   | USART_CR1_RXNEIE |
+                       USART_CR1_IDLEIE;
+
+    nvic.NVIC_IRQChannel                   = USART1_IRQn;
+    nvic.NVIC_IRQChannelPreemptionPriority = 0;
+    nvic.NVIC_IRQChannelSubPriority        = 0;
+    nvic.NVIC_IRQChannelCmd                = ENABLE;
+    NVIC_Init(&nvic);
+
+    /* Clear any pending flags left from power-up */
+    (void)DEBUG_USART->SR;
+    (void)DEBUG_USART->DR;
 }
 
-/* -------------------- K1 ???? EXTI0 ??? -------------------- */
-static void EXTI_K1_Init(void)
+/*=============================================================================
+ * USART1 interrupt
+ *   RXNE : store digit (overwrite -> only the last one survives)
+ *   IDLE : one frame of silence -> burst finished -> echo the last digit
+ *===========================================================================*/
+void USART1_IRQHandler(void)
 {
-    /* AFIO ???? Hardware_Init ??? */
-    AFIO->EXTICR[0] &= ~0x0000000FUL;        /* EXTI0 ??? = PA0(0000b = PA) */
+    uint16_t sr;
 
-    EXTI->RTSR |= EXTI_LINE_K1;               /* ?????:??? 3V3 ?? */
-    EXTI->FTSR &= ~EXTI_LINE_K1;              /* ????? */
-    EXTI->PR    = EXTI_LINE_K1;               /* ? 1 ?????????? */
-    EXTI->IMR  |= EXTI_LINE_K1;               /* ?? EXTI0 ??(???) */
+    sr = DEBUG_USART->SR;    /* snapshot status flags */
 
-    NVIC_SetPriority(EXTI0_IRQn, 1U);         /* ????? SysTick */
-    NVIC_EnableIRQ(EXTI0_IRQn);               /* ? NVIC ??? EXTI0(IRQ6) */
-}
+    if (sr & USART_SR_RXNE)
+    {
+        char c = (char)(DEBUG_USART->DR & 0xFF);   /* read DR clears RXNE */
 
-/* ---------------------------- ????? ---------------------------- */
-static void Hardware_Init(void)
-{
-    /* 1) ?? GPIOA / GPIOB / GPIOC / AFIO ??(APB2) */
-    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN | RCC_APB2ENR_IOPBEN
-                  | RCC_APB2ENR_IOPCEN | RCC_APB2ENR_AFIOEN;
-
-    /* 2) ??:PA0 / PC13 ????(???? 4.7K ?? + 104 ????) */
-    GPIOA->CRL = (GPIOA->CRL & ~0x0000000FUL) | 0x00000004UL;   /* PA0  */
-    GPIOC->CRH = (GPIOC->CRH & ~0x00F00000UL) | 0x00400000UL;   /* PC13 */
-
-    /* 3) ???:PA8 ?????? 50MHz(MODE=11 CNF=00 -> 0x3) */
-    GPIOA->CRH = (GPIOA->CRH & ~0x0000000FUL) | 0x00000003UL;
-    BEEP_OFF();                       /* ?????? */
-
-    /* 4) ?:PB0 / PB1 / PB5 ?????? 50MHz */
-    GPIOB->CRL = (GPIOB->CRL & ~0x00F000FFUL) | 0x00300033UL;
-    LED_ALL_OFF();                    /* ????? */
-}
-
-/* ------------------------------ ???? ------------------------------ */
-/* K2 ?:? 1ms ????,????? + 20ms ?? + ???? */
-static uint8_t Key_Scan(KeyState *k, uint8_t raw)
-{
-    uint8_t event = 0U;
-
-    if (raw == k->last_raw) {
-        if (k->hold_ms < 0xFFFFU) {
-            k->hold_ms++;
+        if ((c >= '0') && (c <= '9'))
+        {
+            g_last_digit = c;    /* overwrite: keep only the newest digit */
+            g_has_digit  = 1;
         }
-    } else {
-        k->last_raw = raw;
-        k->hold_ms  = 0U;
     }
 
-    if (raw != 0U) {
-        if ((k->hold_ms >= KEY_DEBOUNCE_MS) && (k->fired == 0U)) {
-            k->fired = 1U;
-            event    = 1U;
+    if (sr & USART_SR_IDLE)
+    {
+        volatile uint16_t tmp;
+        tmp = DEBUG_USART->SR;   /* read SR then DR clears IDLE flag */
+        tmp = DEBUG_USART->DR;
+        (void)tmp;
+
+        if (g_has_digit)
+        {
+            while (!(DEBUG_USART->SR & USART_SR_TXE));
+            DEBUG_USART->DR = (uint16_t)g_last_digit;   /* echo ONE digit */
+            g_has_digit = 0;
         }
-    } else {
-        k->fired = 0U;
-    }
-
-    return event;
-}
-
-/* K1 ?:???????? EXTI0 ???? g_k1_irq(???????),
- * ????????? KEY_DEBOUNCE_MS,????????????????
- * ????????,???????????;ISR ?????? */
-static uint8_t Key_Scan_IRQ(KeyState *k, uint8_t raw)
-{
-    uint8_t event = 0U;
-
-    if (raw == k->last_raw) {
-        if (k->hold_ms < 0xFFFFU) {
-            k->hold_ms++;
-        }
-    } else {
-        k->last_raw = raw;
-        k->hold_ms  = 0U;
-    }
-
-    if (raw != 0U) {
-        if ((k->hold_ms >= KEY_DEBOUNCE_MS) && (k->fired == 0U)
-            && (g_k1_irq != 0U)) {
-            k->fired  = 1U;
-            g_k1_irq  = 0U;      /* ???????? */
-            event     = 1U;
-        }
-    } else {
-        k->fired  = 0U;
-        g_k1_irq  = 0U;         /* ?????????,??????? */
-    }
-
-    return event;
-}
-
-/* ------------------------------ ???? ------------------------------ */
-/* hue: 0 .. HUE_MAX-1,? 6 ?;??????? 0 .. PWM_FULL?
- * ??/?? 64 ????,?????????????,?????? */
-static void Rainbow_Calc(uint16_t hue, volatile uint8_t *r,
-                         volatile uint8_t *g, volatile uint8_t *b)
-{
-    uint8_t sector = (uint8_t)(hue >> 6);      /* 0..5  */
-    uint8_t frac   = (uint8_t)(hue & 63U);    /* 0..63 */
-
-    switch (sector) {
-    case 0:  /* ? -> ? */
-        *r = (uint8_t)PWM_FULL;
-        *g = frac;
-        *b = 0U;
-        break;
-    case 1:  /* ? -> ? */
-        *r = (uint8_t)(PWM_FULL - frac);
-        *g = (uint8_t)PWM_FULL;
-        *b = 0U;
-        break;
-    case 2:  /* ? -> ? */
-        *r = 0U;
-        *g = (uint8_t)PWM_FULL;
-        *b = frac;
-        break;
-    case 3:  /* ? -> ? */
-        *r = 0U;
-        *g = (uint8_t)(PWM_FULL - frac);
-        *b = (uint8_t)PWM_FULL;
-        break;
-    case 4:  /* ? -> ?? */
-        *r = frac;
-        *g = 0U;
-        *b = (uint8_t)PWM_FULL;
-        break;
-    default: /* ?? -> ? */
-        *r = (uint8_t)PWM_FULL;
-        *g = 0U;
-        *b = (uint8_t)(PWM_FULL - frac);
-        break;
     }
 }
 
-/* ============================== ?????? ==============================
- * ??? main.c ?,?? startup_stm32f10x_hd.s ? [WEAK] ???????
- * ====================================================================== */
-
-/* SysTick ??:25us ??????? PWM,???? 1ms ??? */
-void SysTick_Handler(void)
-{
-    if (g_led_on) {
-        uint32_t bsrr = 0UL;
-        /* BSRR ? 16 ?? 1 -> ??? -> ?;? 16 ?? 1 -> ??? -> ? */
-        if (g_phase < g_duty_r) { bsrr |= (LED_R_BIT << 16); } else { bsrr |= LED_R_BIT; }
-        if (g_phase < g_duty_g) { bsrr |= (LED_G_BIT << 16); } else { bsrr |= LED_G_BIT; }
-        if (g_phase < g_duty_b) { bsrr |= (LED_B_BIT << 16); } else { bsrr |= LED_B_BIT; }
-        GPIOB->BSRR = bsrr;
-    } else {
-        LED_ALL_OFF();
-    }
-
-    if (++g_phase >= PWM_STEPS) {
-        g_phase = 0U;
-    }
-
-    if (++g_tick_cnt >= TICKS_PER_MS) {
-        g_tick_cnt = 0U;
-        g_flag_1ms = 1U;      /* ??????? 1ms ?? */
-    }
-}
-
-/* EXTI0 ????:K1(PA0) ????(???)???????,????? */
-void EXTI0_IRQHandler(void)
-{
-    if ((EXTI->PR & EXTI_LINE_K1) != 0UL) {
-        EXTI->PR = EXTI_LINE_K1;   /* ? 1 ???,????????? */
-        g_k1_irq = 1U;             /* ????????? LED ?? */
-    }
-}
-
-/* -------------------------------- ??? -------------------------------- */
+/*---------------- main ----------------*/
 int main(void)
 {
-    uint8_t beep_on = 0U;      /* ?????:0 = ??,1 = ? */
+    USART1_Init();
 
-    Hardware_Init();
-    EXTI_K1_Init();
-    Rainbow_Calc(g_hue, &g_duty_r, &g_duty_g, &g_duty_b);   /* ????? */
-    SysTick_Init();            /* ??????,????????? ISR */
-
-    while (1) {
-        if (g_flag_1ms != 0U) {
-            g_flag_1ms = 0U;
-
-            /* K1:EXTI0 ?????? LED ?(??? / ?) */
-            if (Key_Scan_IRQ(&k1, (GPIOA->IDR & KEY1_BIT) ? 1U : 0U)) {
-                g_led_on = (uint8_t)(!g_led_on);
-            }
-
-            /* K2:?? 1ms ????,?????? / ?? */
-            if (Key_Scan(&k2, (GPIOC->IDR & KEY2_BIT) ? 1U : 0U)) {
-                beep_on = (uint8_t)(!beep_on);
-                if (beep_on) { BEEP_ON(); } else { BEEP_OFF(); }
-            }
-
-            /* ?????????;????????? */
-            if (g_led_on) {
-                if (++g_hue_ms >= RAINBOW_MS) {
-                    g_hue_ms = 0U;
-                    if (++g_hue >= HUE_MAX) {
-                        g_hue = 0U;
-                    }
-                    Rainbow_Calc(g_hue, &g_duty_r, &g_duty_g, &g_duty_b);
-                }
-            }
-        }
+    while (1)
+    {
+        /* everything is done in the USART1 interrupt */
     }
 }

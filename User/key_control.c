@@ -1,116 +1,208 @@
 #include "stm32f10x.h"
 
 /*=============================================================================
- * key_control.c  --  STM32F103 USART1, echo ONLY the last digit of a burst
+ * key_control.c  --  STM32F103 USART1 host control (single-char command)
  *
- * Pins (FireBear / 野火 指南者):
- *   USART1 : PA9 = TX, PA10 = RX, 115200-8-N-1
+ * Hardware (FireBear STM32F103ZE):
+ *   USART1 : PA9=TX, PA10=RX, 115200-8-N-1
+ *   RGB    : PB5=R, PB0=G, PB1=B, active LOW
+ *   BEEP   : PA8, active HIGH
  *
- * Behaviour:
- *   Send a burst of digits (e.g. "123" or "234"), MCU replies with ONLY
- *   the LAST digit received ("123" -> "3", "234" -> "4").
- *   Non-digit characters (including CR/LF) are ignored.
+ * Command table (ONE character per command, host sends one char only):
+ *   '0' -> all off (RGB off + beep off)
+ *   '1' -> RED on
+ *   '2' -> GREEN on
+ *   '3' -> YELLOW on (red + green)
+ *   '4' -> BLUE on
+ *   '5' -> BEEP on
+ *   '6' -> BEEP off
+ *   '7' -> RGB auto cycle (7 colors, 500ms each)
  *
- * Implementation:
- *   RXNE interrupt  : keep overwriting g_last_digit with each digit.
- *   IDLE interrupt  : bus idle for one frame => burst finished => send it back.
- *   No timer used. USART1 configured by registers, no stm32f10x_usart.c needed.
+ * Timing: SysTick 1ms time base replaces the inaccurate software for-loop delay.
  *===========================================================================*/
 
-#define DEBUG_USART      USART1
+/*---------------- hardware pins ----------------*/
+#define RGB_PORT   GPIOB
+#define RGB_R_PIN  GPIO_Pin_5
+#define RGB_G_PIN  GPIO_Pin_0
+#define RGB_B_PIN  GPIO_Pin_1
+#define RGB_CLK    RCC_APB2Periph_GPIOB
 
-/* APB2 = 72MHz, USARTDIV = 72000000 / (16 * 115200) = 39.0625 -> BRR = 0x0271 */
+#define BEEP_PORT  GPIOA
+#define BEEP_PIN   GPIO_Pin_8
+#define BEEP_CLK   RCC_APB2Periph_GPIOA
+
+/* APB2=72MHz, USARTDIV=72000000/(16*115200)=39.0625 -> BRR=0x0271 */
 #define USART1_BRR_115200  ((uint16_t)0x0271)
 
-/* Only the last received digit is kept */
-static volatile char    g_last_digit = 0;
-static volatile uint8_t g_has_digit  = 0;
+/*---------------- 1ms system tick (SysTick) ----------------*/
+static volatile uint32_t g_uwTick = 0;
 
-/*---------------- USART1 init (register based) ----------------*/
+void SysTick_Handler(void)
+{
+    g_uwTick++;
+}
+
+/*---------------- color table: 1 = light ON (active low) ----------------*/
+typedef struct { uint8_t r, g, b; } RGB_Color_TypeDef;
+static const RGB_Color_TypeDef ColorTable[] = {
+    {1,0,0},  /* 0 Red    */
+    {0,1,0},  /* 1 Green  */
+    {0,0,1},  /* 2 Blue   */
+    {1,1,0},  /* 3 Yellow */
+    {1,0,1},  /* 4 Magenta*/
+    {0,1,1},  /* 5 Cyan   */
+    {1,1,1}   /* 6 White  */
+};
+#define COLOR_COUNT ((uint8_t)(sizeof(ColorTable)/sizeof(ColorTable[0])))
+
+/*---------------- state ----------------*/
+static volatile char  g_cmd       = 0;   /* single char command from host */
+static uint8_t        g_cycle     = 0;   /* RGB auto-cycle enable */
+static uint8_t        g_color_idx = 0;   /* current color in cycle */
+static uint32_t       g_last_cycle = 0;  /* last color-change time (ms) */
+
+/*---------------- RGB / beep drive ----------------*/
+static void RGB_Off(void)
+{
+    GPIO_SetBits(RGB_PORT, RGB_R_PIN | RGB_G_PIN | RGB_B_PIN);
+}
+
+static void RGB_Show(uint8_t idx)
+{
+    RGB_Color_TypeDef c = ColorTable[idx];
+    if (c.r) GPIO_ResetBits(RGB_PORT, RGB_R_PIN); else GPIO_SetBits(RGB_PORT, RGB_R_PIN);
+    if (c.g) GPIO_ResetBits(RGB_PORT, RGB_G_PIN); else GPIO_SetBits(RGB_PORT, RGB_G_PIN);
+    if (c.b) GPIO_ResetBits(RGB_PORT, RGB_B_PIN); else GPIO_SetBits(RGB_PORT, RGB_B_PIN);
+}
+
+static void Beep_Set(uint8_t on)
+{
+    if (on) GPIO_SetBits(BEEP_PORT, BEEP_PIN);
+    else    GPIO_ResetBits(BEEP_PORT, BEEP_PIN);
+}
+
+/*---------------- GPIO init ----------------*/
+static void GPIO_Init_All(void)
+{
+    GPIO_InitTypeDef g;
+
+    RCC_APB2PeriphClockCmd(RGB_CLK | BEEP_CLK, ENABLE);
+
+    g.GPIO_Pin   = RGB_R_PIN | RGB_G_PIN | RGB_B_PIN;
+    g.GPIO_Mode  = GPIO_Mode_Out_PP;
+    g.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(RGB_PORT, &g);
+    RGB_Off();
+
+    g.GPIO_Pin = BEEP_PIN;
+    GPIO_Init(BEEP_PORT, &g);
+    Beep_Set(0);
+}
+
+/*---------------- USART1 init (register based, no stm32f10x_usart.c) ----------------*/
 static void USART1_Init(void)
 {
-    GPIO_InitTypeDef gpio;
-    NVIC_InitTypeDef nvic;
+    GPIO_InitTypeDef g;
+    NVIC_InitTypeDef n;
 
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA |
                            RCC_APB2Periph_USART1 |
                            RCC_APB2Periph_AFIO, ENABLE);
 
-    /* PA9 -> TX, alternate push-pull */
-    gpio.GPIO_Pin   = GPIO_Pin_9;
-    gpio.GPIO_Mode  = GPIO_Mode_AF_PP;
-    gpio.GPIO_Speed = GPIO_Speed_50MHz;
-    GPIO_Init(GPIOA, &gpio);
+    /* PA9 -> TX */
+    g.GPIO_Pin   = GPIO_Pin_9;
+    g.GPIO_Mode  = GPIO_Mode_AF_PP;
+    g.GPIO_Speed = GPIO_Speed_50MHz;
+    GPIO_Init(GPIOA, &g);
 
-    /* PA10 -> RX, floating input */
-    gpio.GPIO_Pin  = GPIO_Pin_10;
-    gpio.GPIO_Mode = GPIO_Mode_IN_FLOATING;
-    GPIO_Init(GPIOA, &gpio);
+    /* PA10 -> RX */
+    g.GPIO_Pin  = GPIO_Pin_10;
+    g.GPIO_Mode = GPIO_Mode_IN_FLOATING;
+    GPIO_Init(GPIOA, &g);
 
-    /* 115200-8-N-1, RXNE + IDLE interrupts */
-    DEBUG_USART->BRR = USART1_BRR_115200;
-    DEBUG_USART->CR3 = 0x0000;
-    DEBUG_USART->CR2 = 0x0000;
-    DEBUG_USART->CR1 = USART_CR1_UE   | USART_CR1_TE |
-                       USART_CR1_RE   | USART_CR1_RXNEIE |
-                       USART_CR1_IDLEIE;
+    /* 115200-8-N-1, RXNE interrupt */
+    USART1->BRR = USART1_BRR_115200;
+    USART1->CR3 = 0x0000;
+    USART1->CR2 = 0x0000;
+    USART1->CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE | USART_CR1_RXNEIE;
 
-    nvic.NVIC_IRQChannel                   = USART1_IRQn;
-    nvic.NVIC_IRQChannelPreemptionPriority = 0;
-    nvic.NVIC_IRQChannelSubPriority        = 0;
-    nvic.NVIC_IRQChannelCmd                = ENABLE;
-    NVIC_Init(&nvic);
+    n.NVIC_IRQChannel                   = USART1_IRQn;
+    n.NVIC_IRQChannelPreemptionPriority = 0;
+    n.NVIC_IRQChannelSubPriority        = 0;
+    n.NVIC_IRQChannelCmd                = ENABLE;
+    NVIC_Init(&n);
 
-    /* Clear any pending flags left from power-up */
-    (void)DEBUG_USART->SR;
-    (void)DEBUG_USART->DR;
+    (void)USART1->SR;
+    (void)USART1->DR;
 }
 
-/*=============================================================================
- * USART1 interrupt
- *   RXNE : store digit (overwrite -> only the last one survives)
- *   IDLE : one frame of silence -> burst finished -> echo the last digit
- *===========================================================================*/
+/*---------------- USART1 RXNE interrupt: keep only the last received char ----------------*/
 void USART1_IRQHandler(void)
 {
-    uint16_t sr;
-
-    sr = DEBUG_USART->SR;    /* snapshot status flags */
-
-    if (sr & USART_SR_RXNE)
+    if (USART1->SR & USART_SR_RXNE)
     {
-        char c = (char)(DEBUG_USART->DR & 0xFF);   /* read DR clears RXNE */
-
-        if ((c >= '0') && (c <= '9'))
-        {
-            g_last_digit = c;    /* overwrite: keep only the newest digit */
-            g_has_digit  = 1;
-        }
+        g_cmd = (char)(USART1->DR & 0xFF);   /* read DR clears RXNE */
     }
+}
 
-    if (sr & USART_SR_IDLE)
+/*---------------- command interpreter ----------------*/
+static void Handle_Cmd(char c)
+{
+    switch (c)
     {
-        volatile uint16_t tmp;
-        tmp = DEBUG_USART->SR;   /* read SR then DR clears IDLE flag */
-        tmp = DEBUG_USART->DR;
-        (void)tmp;
-
-        if (g_has_digit)
-        {
-            while (!(DEBUG_USART->SR & USART_SR_TXE));
-            DEBUG_USART->DR = (uint16_t)g_last_digit;   /* echo ONE digit */
-            g_has_digit = 0;
-        }
+        case '0':                       /* all off */
+            g_cycle = 0;
+            RGB_Off();
+            Beep_Set(0);
+            break;
+        case '1':                       /* red */
+            g_cycle = 0; RGB_Show(0); break;
+        case '2':                       /* green */
+            g_cycle = 0; RGB_Show(1); break;
+        case '3':                       /* yellow = red + green */
+            g_cycle = 0; RGB_Show(3); break;
+        case '4':                       /* blue */
+            g_cycle = 0; RGB_Show(2); break;
+        case '5':                       /* beep on */
+            Beep_Set(1); break;
+        case '6':                       /* beep off */
+            Beep_Set(0); break;
+        case '7':                       /* RGB auto cycle */
+            g_cycle = 1;
+            g_color_idx = 0;
+            g_last_cycle = g_uwTick;
+            RGB_Show(0);
+            break;
+        default:
+            break;
     }
 }
 
 /*---------------- main ----------------*/
 int main(void)
 {
+    GPIO_Init_All();
     USART1_Init();
+
+    /* SysTick = 1ms time base: replaces inaccurate software for-loop delay */
+    SysTick_Config(SystemCoreClock / 1000);
 
     while (1)
     {
-        /* everything is done in the USART1 interrupt */
+        if (g_cmd)
+        {
+            char c = g_cmd;
+            g_cmd = 0;
+            Handle_Cmd(c);
+        }
+
+        /* 7-color cycle timed by SysTick clock (500ms per color) */
+        if (g_cycle && (uint32_t)(g_uwTick - g_last_cycle) >= 500)
+        {
+            g_last_cycle = g_uwTick;
+            RGB_Show(g_color_idx++);
+            if (g_color_idx >= COLOR_COUNT) g_color_idx = 0;
+        }
     }
 }

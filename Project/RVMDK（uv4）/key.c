@@ -1,17 +1,38 @@
+/**
+ * key.c —— 【按键模块】只负责"检测按键并上报"
+ * ---------------------------------------------------------------------------
+ * 职责边界：
+ *   只做 EXTI0(K1/PA0)、EXTI15_10(K2/PC13) 的初始化、中断入口和消抖；
+ *   检测到按键后调用 app.h 里的 App_Key1Handler / App_Key2Handler 上报事件，
+ *   不再直接改 g_rgb_loop_en、不再直接调 RGB_NextColor / BEEP_Toggle。
+ *   灯怎么循环、蜂鸣器怎么响，由 main.c 调度层决定。
+ *
+ * 消抖也改用 SysTick：用 Tick_Get() 的时间差做 20ms 非阻塞消抖，
+ * 去掉原来的 for(i=0;i<10000;i++) __NOP() 空循环延时（不精准且白占 CPU）。
+ * ---------------------------------------------------------------------------
+ * 引用：key.h -> stm32f10x.h
+ *       app.h（应用接口，声明上报函数）
+ *       bsp_tick.h（Tick_Get 时基）
+ */
 #include "key.h"
-#include "beep.h"
+#include "app.h"
+#include "bsp_tick.h"
 
-/* 在 bsp_rgb.c 中实现 */
-extern void RGB_NextColor(void);
+#define KEY_DEBOUNCE_MS   20u
 
-/* 在 bsp_tick.c 中实现：灯循环播放开关（K1 控制） */
-extern volatile uint8_t g_rgb_loop_en;
+static volatile uint32_t s_last_key_tick = 0;
 
-/* 软件延时消抖（不用定时器，纯循环） */
-static void KEY_Debounce(void)
+/* 基于 SysTick 时基的非阻塞消抖：距上次有效按键不足 20ms 则忽略 */
+static uint8_t KEY_Debounce(void)
 {
-    volatile uint32_t i;
-    for (i = 0; i < 10000; i++) { __NOP(); }
+    uint32_t now = Tick_Get();
+
+    if ((uint32_t)(now - s_last_key_tick) < KEY_DEBOUNCE_MS)
+    {
+        return 0;
+    }
+    s_last_key_tick = now;
+    return 1;
 }
 
 void KEY_Init(void)
@@ -59,24 +80,26 @@ void KEY_Init(void)
     NVIC_Init(&NVIC_InitStructure);
 }
 
-/* K1 中断处理：打开灯的循环播放 */
+/* K1 中断处理：只上报，不碰 LED 模块 */
 void KEY_EXTI0_Handler(void)
 {
-    KEY_Debounce();
-    g_rgb_loop_en = 1;   /* 打开循环开关 -> 灯开始自动循环 */
-    RGB_NextColor();     /* 立即换一次色，按键马上有反馈 */
+    if (KEY_Debounce())
+    {
+        App_Key1Handler();
+    }
 }
 
-/* K2 中断处理：蜂鸣器 响/停 翻转 */
+/* K2 中断处理：只上报，不碰蜂鸣器模块 */
 void KEY_EXTI13_Handler(void)
 {
-    KEY_Debounce();
-    BEEP_Toggle();
+    if (KEY_Debounce())
+    {
+        App_Key2Handler();
+    }
 }
 
 /* ===== 中断服务函数：入口在启动文件向量表中 ===== */
 
-/* EXTI0 -> K1(PA0) -> RGB 换色 */
 void EXTI0_IRQHandler(void)
 {
     if (EXTI_GetITStatus(KEY1_EXTI_LINE) != RESET)
@@ -86,8 +109,7 @@ void EXTI0_IRQHandler(void)
     }
 }
 
-/* EXTI15_10 -> K2(PC13/EXTI13) -> 蜂鸣器翻转
- * 注意：PC13 属于 EXTI13，中断函数是 EXTI15_10_IRQHandler，不是 EXTI1_IRQHandler */
+/* PC13 属于 EXTI13，中断入口是 EXTI15_10_IRQHandler，不是 EXTI1_IRQHandler */
 void EXTI15_10_IRQHandler(void)
 {
     if (EXTI_GetITStatus(KEY2_EXTI_LINE) != RESET)

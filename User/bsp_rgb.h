@@ -18,5 +18,6 @@ void RGB_GPIO_Init(void);
 void RGB_Set(uint8_t r, uint8_t g, uint8_t b);
 void RGB_ShowColor(uint8_t index);
 uint8_t RGB_GetColorCount(void);
+void RGB_NextColor(void);   /* 兼容老工程自动换色循环 */
 
 #endif

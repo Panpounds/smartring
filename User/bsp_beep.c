@@ -1,26 +1,35 @@
-#include "beep.h"
-
-static uint8_t beep_state = 0;
+#include "bsp_beep.h"
 
 void BEEP_Init(void)
 {
     GPIO_InitTypeDef GPIO_InitStructure;
 
-    RCC_APB2PeriphClockCmd(BEEP_CLK, ENABLE);   /* BEEP_CLK = GPIOA(PA8)，之前误写成 GPIOB 导致不响 */
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE);
 
-    GPIO_InitStructure.GPIO_Pin   = BEEP_PIN;
+    GPIO_InitStructure.GPIO_Pin   = GPIO_Pin_8;
     GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_Out_PP;
     GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-    GPIO_Init(BEEP_PORT, &GPIO_InitStructure);
+    GPIO_Init(GPIOA, &GPIO_InitStructure);
 
-    GPIO_ResetBits(BEEP_PORT, BEEP_PIN);   /* ???? */
+    GPIO_ResetBits(GPIOA, GPIO_Pin_8);   /* 上电默认不响 */
 }
 
+void BEEP_Set(uint8_t on)
+{
+    if (on)
+    {
+        GPIO_SetBits(GPIOA, GPIO_Pin_8);    /* 高电平响 */
+    }
+    else
+    {
+        GPIO_ResetBits(GPIOA, GPIO_Pin_8);  /* 低电平停 */
+    }
+}
+
+/* 兼容老工程 key.c 的按键翻转逻辑：响/停翻转 */
 void BEEP_Toggle(void)
 {
-    beep_state ^= 1;
-    if (beep_state)
-        GPIO_SetBits(BEEP_PORT, BEEP_PIN);     /* ? */
-    else
-        GPIO_ResetBits(BEEP_PORT, BEEP_PIN);   /* ? */
+    static uint8_t s_state = 0;
+    s_state ^= 1;
+    BEEP_Set(s_state);
 }

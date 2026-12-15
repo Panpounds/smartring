@@ -9,5 +9,6 @@
  */
 void BEEP_Init(void);
 void BEEP_Set(uint8_t on);
+void BEEP_Toggle(void);   /* 兼容老工程按键翻转逻辑 */
 
 #endif

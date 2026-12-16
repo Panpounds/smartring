@@ -97,3 +97,24 @@ char USART1_GetCmd(void)
     __enable_irq();
     return c;
 }
+
+/*=============================================================================
+ * 发送函数（轮询 TXE）：把温度/湿度数据打印到串口助手
+ *===========================================================================*/
+void USART1_SendByte(uint8_t byte)
+{
+    while (!(USART1->SR & USART_SR_TXE));   /* 等待发送寄存器空 */
+    USART1->DR = (uint16_t)byte;
+}
+
+void USART1_SendString(const char *str)
+{
+    if (str == (const char *)0)
+    {
+        return;
+    }
+    while (*str != '\0')
+    {
+        USART1_SendByte((uint8_t)(*str++));
+    }
+}

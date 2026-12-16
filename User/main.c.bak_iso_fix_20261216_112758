@@ -1,0 +1,110 @@
+/**
+ * main.c —— 【应用调度层】DHT11 教室温湿度采集 + 串口助手显示
+ * ===========================================================================
+ * 功能：每 2 秒读取一次 DHT11（奥松，指南者 PE6 接口），并把教室的
+ *       温度 / 湿度通过 USART1（115200-8-N-1）打印到电脑串口助手。
+ *
+ * 分模块结构（本工程 Keil USER 组）：
+ *   bsp_delay.c/.h   精确 us/ms 延时（DWT CYCCNT，不占用 SysTick）
+ *   bsp_dht11.c/.h   DHT11 单总线驱动（PE6，起始/响应/40bit/校验）
+ *   bsp_usart.c/.h   USART1 收（中断命令）+ 发（轮询打印）
+ *   bsp_tick.c/.h    SysTick 1ms 心跳，提供非阻塞 2s 采样节拍
+ *   main.c           只做初始化 + 定时调度 + 数据格式化输出
+ *
+ * 串口助手设置：波特率 115200，8 数据位，1 停止位，无校验。
+ *               输出标签为 ASCII，任何编码设置都不会乱码。
+ */
+#include "stm32f10x.h"
+#include "bsp_delay.h"
+#include "bsp_tick.h"
+#include "bsp_usart.h"
+#include "bsp_dht11.h"
+
+#define SAMPLE_PERIOD_MS   2000u   /* DHT11 两次通信间隔至少 2s */
+
+/* 发送一个无符号整数（不用 sprintf，避免依赖 printf 库） */
+static void USART1_SendUInt(uint32_t value)
+{
+    char buf[10];
+    uint8_t n = 0u;
+
+    if (value == 0u)
+    {
+        USART1_SendByte((uint8_t)'0');
+        return;
+    }
+    while (value > 0u)
+    {
+        buf[n++] = (char)('0' + (value % 10u));
+        value /= 10u;
+    }
+    while (n > 0u)
+    {
+        USART1_SendByte((uint8_t)buf[--n]);
+    }
+}
+
+/* 打印一次采样结果 */
+static void App_PrintData(const DHT11_Data_TypeDef *d)
+{
+    /* 标签用 ASCII 输出，兼容任意编码的串口助手（数值本身不受编码影响） */
+    USART1_SendString("  >>> Classroom Temperature: ");
+    if (d->temp_negative)
+    {
+        USART1_SendByte((uint8_t)'-');
+    }
+    USART1_SendUInt(d->temp_int);
+    USART1_SendByte((uint8_t)'.');
+    USART1_SendUInt(d->temp_dec);
+    USART1_SendString(" C");
+
+    USART1_SendString("   |  Humidity: ");
+    USART1_SendUInt(d->humidity_int);
+    USART1_SendByte((uint8_t)'.');
+    USART1_SendUInt(d->humidity_dec);
+    USART1_SendString(" %RH\r\n");
+}
+
+int main(void)
+{
+    DHT11_Data_TypeDef dht;
+    uint8_t ret;
+    uint32_t last_sample;
+
+    Delay_Init();      /* 1) DHT11 时序依赖的 us 延时（先初始化） */
+    Tick_Init();       /* 2) 1ms 心跳，用于非阻塞 2s 节拍 */
+    USART1_Init();     /* 3) 串口 115200，打印数据到串口助手 */
+    DHT11_Init();      /* 4) DHT11 数据脚 PE6（开漏） */
+
+    /* DHT11 上电后需至少 2s 才稳定，避免读到无效值 */
+    Delay_ms(2000u);
+
+    USART1_SendString("\r\n========================================\r\n");
+    USART1_SendString("  Classroom Temp/Humidity Monitor\r\n");
+    USART1_SendString("  DHT11 @ PE6  |  USART1 115200-8-N-1\r\n");
+    USART1_SendString("========================================\r\n");
+
+    last_sample = Tick_Get();
+
+    while (1)
+    {
+        if ((uint32_t)(Tick_Get() - last_sample) >= SAMPLE_PERIOD_MS)
+        {
+            last_sample += SAMPLE_PERIOD_MS;   /* += 而非 =now，长期零漂移 */
+
+            ret = DHT11_Read(&dht);
+            if (ret == DHT11_OK)
+            {
+                App_PrintData(&dht);
+            }
+            else if (ret == DHT11_ERR_NOACK)
+            {
+                USART1_SendString("  [ERROR] No response from DHT11, check PE6 wire/pull-up\r\n");
+            }
+            else
+            {
+                USART1_SendString("  [ERROR] Checksum fail, retry later\r\n");
+            }
+        }
+    }
+}

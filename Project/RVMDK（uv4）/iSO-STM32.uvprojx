@@ -47,7 +47,7 @@
             <InvalidFlash>1</InvalidFlash>
           </TargetStatus>
           <OutputDirectory>..\..\Output\</OutputDirectory>
-          <OutputName>panzi333</OutputName>
+          <OutputName>panzi3338</OutputName>
           <CreateExecutable>1</CreateExecutable>
           <CreateLib>0</CreateLib>
           <CreateHexFile>1</CreateHexFile>
@@ -438,11 +438,6 @@
               <FilePath>..\..\Libraries\CMSIS\stm32f10x.h</FilePath>
             </File>
             <File>
-              <FileName>system_stm32f10x.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\Libraries\CMSIS\system_stm32f10x.c</FilePath>
-            </File>
-            <File>
               <FileName>system_stm32f10x.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\..\Libraries\CMSIS\system_stm32f10x.h</FilePath>
@@ -496,21 +491,6 @@
               <FileName>bsp_beep.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\User\bsp_beep.c</FilePath>
-            </File>
-            <File>
-              <FileName>bsp_tick.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\User\bsp_tick.c</FilePath>
-            </File>
-            <File>
-              <FileName>bsp_usart.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\User\bsp_usart.c</FilePath>
-            </File>
-            <File>
-              <FileName>key.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>key.c</FilePath>
             </File>
             <File>
               <FileName>beep.h</FileName>

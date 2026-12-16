@@ -1,0 +1,18 @@
+# 说明书解析与官方库下载的临时缓存（体积大，非作业内容）
+.pdfcheck/
+
+# Keil/ARMCC 编译中间产物
+*.o
+*.d
+*.crf
+*.dep
+*.lst
+*.lnp
+*.sct
+*.bak
+*.uvguix.*
+*.uvoptx
+
+# 保留编译成功产物作为验证依据：
+# build/*.hex, build/*.axf, build/*.bin, build/*.map
+# NewModule/build/*.hex, NewModule/build/*.axf, NewModule/build/*.map

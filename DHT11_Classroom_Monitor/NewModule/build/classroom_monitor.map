@@ -1,0 +1,183 @@
+Component: ARM Compiler 5.05 update 2 (build 169) Tool: armlink [4d0f33]
+
+==============================================================================
+
+Memory Map of the image
+
+  Image Entry point : 0x0800073d
+
+  Load Region LR_1 (Base: 0x08000000, Size: 0x00005844, Max: 0xffffffff, ABSOLUTE)
+
+    Execution Region ER_RO (Base: 0x08000000, Size: 0x00005834, Max: 0xffffffff, ABSOLUTE)
+
+    Base Addr    Size         Type   Attr      Idx    E Section Name        Object
+
+    0x08000000   0x000000ec   Data   RO          114    RESET               startup.o
+    0x080000ec   0x00000008   Code   RO          438  * !!!main             c_w.l(__main.o)
+    0x080000f4   0x00000034   Code   RO          760    !!!scatter          c_w.l(__scatter.o)
+    0x08000128   0x0000001a   Code   RO          762    !!handler_copy      c_w.l(__scatter_copy.o)
+    0x08000142   0x00000002   PAD
+    0x08000144   0x0000001c   Code   RO          764    !!handler_zi        c_w.l(__scatter_zi.o)
+    0x08000160   0x00000000   Code   RO          524    .ARM.Collect$$_printf_percent$$00000000  c_w.l(_printf_percent.o)
+    0x08000160   0x00000006   Code   RO          513    .ARM.Collect$$_printf_percent$$00000001  c_w.l(_printf_n.o)
+    0x08000166   0x00000006   Code   RO          515    .ARM.Collect$$_printf_percent$$00000002  c_w.l(_printf_p.o)
+    0x0800016c   0x00000006   Code   RO          520    .ARM.Collect$$_printf_percent$$00000003  c_w.l(_printf_f.o)
+    0x08000172   0x00000006   Code   RO          521    .ARM.Collect$$_printf_percent$$00000004  c_w.l(_printf_e.o)
+    0x08000178   0x00000006   Code   RO          522    .ARM.Collect$$_printf_percent$$00000005  c_w.l(_printf_g.o)
+    0x0800017e   0x00000006   Code   RO          523    .ARM.Collect$$_printf_percent$$00000006  c_w.l(_printf_a.o)
+    0x08000184   0x0000000a   Code   RO          528    .ARM.Collect$$_printf_percent$$00000007  c_w.l(_printf_ll.o)
+    0x0800018e   0x00000006   Code   RO          517    .ARM.Collect$$_printf_percent$$00000008  c_w.l(_printf_i.o)
+    0x08000194   0x00000006   Code   RO          518    .ARM.Collect$$_printf_percent$$00000009  c_w.l(_printf_d.o)
+    0x0800019a   0x00000006   Code   RO          519    .ARM.Collect$$_printf_percent$$0000000A  c_w.l(_printf_u.o)
+    0x080001a0   0x00000006   Code   RO          516    .ARM.Collect$$_printf_percent$$0000000B  c_w.l(_printf_o.o)
+    0x080001a6   0x00000006   Code   RO          514    .ARM.Collect$$_printf_percent$$0000000C  c_w.l(_printf_x.o)
+    0x080001ac   0x00000006   Code   RO          525    .ARM.Collect$$_printf_percent$$0000000D  c_w.l(_printf_lli.o)
+    0x080001b2   0x00000006   Code   RO          526    .ARM.Collect$$_printf_percent$$0000000E  c_w.l(_printf_lld.o)
+    0x080001b8   0x00000006   Code   RO          527    .ARM.Collect$$_printf_percent$$0000000F  c_w.l(_printf_llu.o)
+    0x080001be   0x00000006   Code   RO          532    .ARM.Collect$$_printf_percent$$00000010  c_w.l(_printf_llo.o)
+    0x080001c4   0x00000006   Code   RO          533    .ARM.Collect$$_printf_percent$$00000011  c_w.l(_printf_llx.o)
+    0x080001ca   0x0000000a   Code   RO          529    .ARM.Collect$$_printf_percent$$00000012  c_w.l(_printf_l.o)
+    0x080001d4   0x00000006   Code   RO          511    .ARM.Collect$$_printf_percent$$00000013  c_w.l(_printf_c.o)
+    0x080001da   0x00000006   Code   RO          512    .ARM.Collect$$_printf_percent$$00000014  c_w.l(_printf_s.o)
+    0x080001e0   0x00000006   Code   RO          530    .ARM.Collect$$_printf_percent$$00000015  c_w.l(_printf_lc.o)
+    0x080001e6   0x00000006   Code   RO          531    .ARM.Collect$$_printf_percent$$00000016  c_w.l(_printf_ls.o)
+    0x080001ec   0x00000004   Code   RO          572    .ARM.Collect$$_printf_percent$$00000017  c_w.l(_printf_percent_end.o)
+    0x080001f0   0x00000002   Code   RO          621    .ARM.Collect$$libinit$$00000000  c_w.l(libinit.o)
+    0x080001f2   0x00000000   Code   RO          638    .ARM.Collect$$libinit$$00000002  c_w.l(libinit2.o)
+    0x080001f2   0x00000000   Code   RO          640    .ARM.Collect$$libinit$$00000004  c_w.l(libinit2.o)
+    0x080001f2   0x00000000   Code   RO          643    .ARM.Collect$$libinit$$0000000A  c_w.l(libinit2.o)
+    0x080001f2   0x00000000   Code   RO          645    .ARM.Collect$$libinit$$0000000C  c_w.l(libinit2.o)
+    0x080001f2   0x00000000   Code   RO          647    .ARM.Collect$$libinit$$0000000E  c_w.l(libinit2.o)
+    0x080001f2   0x00000006   Code   RO          648    .ARM.Collect$$libinit$$0000000F  c_w.l(libinit2.o)
+    0x080001f8   0x00000000   Code   RO          650    .ARM.Collect$$libinit$$00000011  c_w.l(libinit2.o)
+    0x080001f8   0x0000000c   Code   RO          651    .ARM.Collect$$libinit$$00000012  c_w.l(libinit2.o)
+    0x08000204   0x00000000   Code   RO          652    .ARM.Collect$$libinit$$00000013  c_w.l(libinit2.o)
+    0x08000204   0x00000000   Code   RO          654    .ARM.Collect$$libinit$$00000015  c_w.l(libinit2.o)
+    0x08000204   0x0000000a   Code   RO          655    .ARM.Collect$$libinit$$00000016  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          656    .ARM.Collect$$libinit$$00000017  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          658    .ARM.Collect$$libinit$$00000019  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          660    .ARM.Collect$$libinit$$0000001B  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          662    .ARM.Collect$$libinit$$0000001D  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          664    .ARM.Collect$$libinit$$0000001F  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          666    .ARM.Collect$$libinit$$00000021  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          668    .ARM.Collect$$libinit$$00000023  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          670    .ARM.Collect$$libinit$$00000025  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          674    .ARM.Collect$$libinit$$0000002C  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          676    .ARM.Collect$$libinit$$0000002E  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          678    .ARM.Collect$$libinit$$00000030  c_w.l(libinit2.o)
+    0x0800020e   0x00000000   Code   RO          680    .ARM.Collect$$libinit$$00000032  c_w.l(libinit2.o)
+    0x0800020e   0x00000002   Code   RO          681    .ARM.Collect$$libinit$$00000033  c_w.l(libinit2.o)
+    0x08000210   0x00000002   Code   RO          701    .ARM.Collect$$libshutdown$$00000000  c_w.l(libshutdown.o)
+    0x08000212   0x00000000   Code   RO          715    .ARM.Collect$$libshutdown$$00000003  c_w.l(libshutdown2.o)
+    0x08000212   0x00000000   Code   RO          718    .ARM.Collect$$libshutdown$$00000006  c_w.l(libshutdown2.o)
+    0x08000212   0x00000000   Code   RO          721    .ARM.Collect$$libshutdown$$00000009  c_w.l(libshutdown2.o)
+    0x08000212   0x00000000   Code   RO          723    .ARM.Collect$$libshutdown$$0000000B  c_w.l(libshutdown2.o)
+    0x08000212   0x00000000   Code   RO          726    .ARM.Collect$$libshutdown$$0000000E  c_w.l(libshutdown2.o)
+    0x08000212   0x00000002   Code   RO          727    .ARM.Collect$$libshutdown$$0000000F  c_w.l(libshutdown2.o)
+    0x08000214   0x00000000   Code   RO          440    .ARM.Collect$$rtentry$$00000000  c_w.l(__rtentry.o)
+    0x08000214   0x00000000   Code   RO          543    .ARM.Collect$$rtentry$$00000002  c_w.l(__rtentry2.o)
+    0x08000214   0x00000006   Code   RO          555    .ARM.Collect$$rtentry$$00000004  c_w.l(__rtentry4.o)
+    0x0800021a   0x00000000   Code   RO          545    .ARM.Collect$$rtentry$$00000009  c_w.l(__rtentry2.o)
+    0x0800021a   0x00000004   Code   RO          546    .ARM.Collect$$rtentry$$0000000A  c_w.l(__rtentry2.o)
+    0x0800021e   0x00000000   Code   RO          548    .ARM.Collect$$rtentry$$0000000C  c_w.l(__rtentry2.o)
+    0x0800021e   0x00000008   Code   RO          549    .ARM.Collect$$rtentry$$0000000D  c_w.l(__rtentry2.o)
+    0x08000226   0x00000002   Code   RO          630    .ARM.Collect$$rtexit$$00000000  c_w.l(rtexit.o)
+    0x08000228   0x00000000   Code   RO          683    .ARM.Collect$$rtexit$$00000002  c_w.l(rtexit2.o)
+    0x08000228   0x00000004   Code   RO          684    .ARM.Collect$$rtexit$$00000003  c_w.l(rtexit2.o)
+    0x0800022c   0x00000006   Code   RO          685    .ARM.Collect$$rtexit$$00000004  c_w.l(rtexit2.o)
+    0x08000232   0x00000002   PAD
+    0x08000234   0x00000508   Code   RO            4    .text               classroom_monitor.o
+    0x0800073c   0x00000040   Code   RO          115  * .text               startup.o
+    0x0800077c   0x000001bc   Code   RO          120    .text               stm32f1xx_hal.o
+    0x08000938   0x000002c4   Code   RO          150    .text               stm32f1xx_hal_cortex.o
+    0x08000bfc   0x00000826   Code   RO          178    .text               stm32f1xx_hal_dma.o
+    0x08001422   0x00000002   PAD
+    0x08001424   0x000004bc   Code   RO          254    .text               stm32f1xx_hal_gpio.o
+    0x080018e0   0x00000950   Code   RO          326    .text               stm32f1xx_hal_rcc.o
+    0x08002230   0x00001994   Code   RO          376    .text               stm32f1xx_hal_uart.o
+    0x08003bc4   0x000000a4   Code   RO          400    .text               system_stm32f1xx.o
+    0x08003c68   0x00000034   Code   RO          432    .text               c_w.l(vsnprintf.o)
+    0x08003c9c   0x0000004e   Code   RO          434    .text               c_w.l(rt_memclr_w.o)
+    0x08003cea   0x00000006   Code   RO          436    .text               c_w.l(heapauxi.o)
+    0x08003cf0   0x0000004e   Code   RO          443    .text               c_w.l(_printf_pad.o)
+    0x08003d3e   0x00000024   Code   RO          445    .text               c_w.l(_printf_truncate.o)
+    0x08003d62   0x00000052   Code   RO          447    .text               c_w.l(_printf_str.o)
+    0x08003db4   0x00000078   Code   RO          449    .text               c_w.l(_printf_dec.o)
+    0x08003e2c   0x00000028   Code   RO          451    .text               c_w.l(_printf_charcount.o)
+    0x08003e54   0x00000030   Code   RO          453    .text               c_w.l(_printf_char_common.o)
+    0x08003e84   0x0000000a   Code   RO          455    .text               c_w.l(_sputc.o)
+    0x08003e8e   0x00000010   Code   RO          457    .text               c_w.l(_snputc.o)
+    0x08003e9e   0x00000002   PAD
+    0x08003ea0   0x000000bc   Code   RO          459    .text               c_w.l(_printf_wctomb.o)
+    0x08003f5c   0x0000007c   Code   RO          462    .text               c_w.l(_printf_longlong_dec.o)
+    0x08003fd8   0x00000070   Code   RO          468    .text               c_w.l(_printf_oct_int_ll.o)
+    0x08004048   0x00000094   Code   RO          488    .text               c_w.l(_printf_hex_int_ll_ptr.o)
+    0x080040dc   0x00000188   Code   RO          508    .text               c_w.l(__printf_flags_ss_wp.o)
+    0x08004264   0x0000008a   Code   RO          557    .text               c_w.l(lludiv10.o)
+    0x080042ee   0x000000b2   Code   RO          559    .text               c_w.l(_printf_intcommon.o)
+    0x080043a0   0x0000041a   Code   RO          561    .text               c_w.l(_printf_fp_dec.o)
+    0x080047ba   0x00000002   PAD
+    0x080047bc   0x000002fc   Code   RO          563    .text               c_w.l(_printf_fp_hex.o)
+    0x08004ab8   0x0000002c   Code   RO          568    .text               c_w.l(_printf_char.o)
+    0x08004ae4   0x0000002c   Code   RO          570    .text               c_w.l(_printf_wchar.o)
+    0x08004b10   0x00000040   Code   RO          573    .text               c_w.l(_wcrtomb.o)
+    0x08004b50   0x0000004a   Code   RO          575    .text               c_w.l(sys_stackheap_outer.o)
+    0x08004b9a   0x00000002   PAD
+    0x08004b9c   0x00000010   Code   RO          577    .text               c_w.l(rt_ctype_table.o)
+    0x08004bac   0x00000008   Code   RO          582    .text               c_w.l(rt_locale_intlibspace.o)
+    0x08004bb4   0x00000080   Code   RO          584    .text               c_w.l(_printf_fp_infnan.o)
+    0x08004c34   0x000000dc   Code   RO          586    .text               c_w.l(bigflt0.o)
+    0x08004d10   0x0000000c   Code   RO          614    .text               c_w.l(exit.o)
+    0x08004d1c   0x00000008   Code   RO          627    .text               c_w.l(libspace.o)
+    0x08004d24   0x00000080   Code   RO          635    .text               c_w.l(strcmpv7m.o)
+    0x08004da4   0x0000000c   Code   RO          693    .text               c_w.l(sys_exit.o)
+    0x08004db0   0x00000002   Code   RO          704    .text               c_w.l(use_no_semi.o)
+    0x08004db2   0x00000000   Code   RO          706    .text               c_w.l(indicate_semi.o)
+    0x08004db2   0x0000003e   Code   RO          589    CL$$btod_d2e        c_w.l(btod.o)
+    0x08004df0   0x00000046   Code   RO          591    CL$$btod_d2e_denorm_low  c_w.l(btod.o)
+    0x08004e36   0x00000060   Code   RO          590    CL$$btod_d2e_norm_op1  c_w.l(btod.o)
+    0x08004e96   0x00000338   Code   RO          599    CL$$btod_div_common  c_w.l(btod.o)
+    0x080051ce   0x000000c6   Code   RO          596    CL$$btod_e2e        c_w.l(btod.o)
+    0x08005294   0x00000028   Code   RO          593    CL$$btod_ediv       c_w.l(btod.o)
+    0x080052bc   0x00000028   Code   RO          592    CL$$btod_emul       c_w.l(btod.o)
+    0x080052e4   0x00000244   Code   RO          598    CL$$btod_mult_common  c_w.l(btod.o)
+    0x08005528   0x00000028   Code   RO          625    i.__ARM_fpclassify  m_ws.l(fpclassify.o)
+    0x08005550   0x0000000e   Code   RO          501    i._is_digit         c_w.l(__printf_wp.o)
+    0x0800555e   0x00000002   PAD
+    0x08005560   0x0000002c   Code   RO          612    locale$$code        c_w.l(lc_numeric_c.o)
+    0x0800558c   0x0000002c   Code   RO          633    locale$$code        c_w.l(lc_ctype_c.o)
+    0x080055b8   0x00000004   Code   RO          534    x$fpl$printf1       fz_ws.l(printf1.o)
+    0x080055bc   0x00000004   Code   RO          536    x$fpl$printf2       fz_ws.l(printf2.o)
+    0x080055c0   0x00000000   Code   RO          624    x$fpl$usenofp       fz_ws.l(usenofp.o)
+    0x080055c0   0x00000012   Data   RO          327    .constdata          stm32f1xx_hal_rcc.o
+    0x080055d2   0x00000018   Data   RO          401    .constdata          system_stm32f1xx.o
+    0x080055ea   0x00000002   PAD
+    0x080055ec   0x00000008   Data   RO          460    .constdata          c_w.l(_printf_wctomb.o)
+    0x080055f4   0x00000028   Data   RO          489    .constdata          c_w.l(_printf_hex_int_ll_ptr.o)
+    0x0800561c   0x00000011   Data   RO          509    .constdata          c_w.l(__printf_flags_ss_wp.o)
+    0x0800562d   0x00000026   Data   RO          564    .constdata          c_w.l(_printf_fp_hex.o)
+    0x08005653   0x00000001   PAD
+    0x08005654   0x00000094   Data   RO          587    .constdata          c_w.l(bigflt0.o)
+    0x080056e8   0x00000020   Data   RO          758    Region$$Table       anon$$obj.o
+    0x08005708   0x0000001c   Data   RO          611    locale$$data        c_w.l(lc_numeric_c.o)
+    0x08005724   0x00000110   Data   RO          632    locale$$data        c_w.l(lc_ctype_c.o)
+
+
+    Execution Region ER_RW (Base: 0x20000000, Size: 0x00000010, Max: 0xffffffff, ABSOLUTE)
+
+    Base Addr    Size         Type   Attr      Idx    E Section Name        Object
+
+    0x20000000   0x00000009   Data   RW          121    .data               stm32f1xx_hal.o
+    0x20000009   0x00000003   PAD
+    0x2000000c   0x00000004   Data   RW          402    .data               system_stm32f1xx.o
+
+
+    Execution Region ER_ZI (Base: 0x20000010, Size: 0x000006a8, Max: 0xffffffff, ABSOLUTE)
+
+    Base Addr    Size         Type   Attr      Idx    E Section Name        Object
+
+    0x20000010   0x00000048   Zero   RW            5    .bss                classroom_monitor.o
+    0x20000058   0x00000060   Zero   RW          628    .bss                c_w.l(libspace.o)
+    0x200000b8   0x00000200   Zero   RW          113    HEAP                startup.o
+    0x200002b8   0x00000400   Zero   RW          112    STACK               startup.o
+

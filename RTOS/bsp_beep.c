@@ -1,0 +1,17 @@
+/* =====================================================================
+ * bsp_beep.c  -  active buzzer (PB8, high level = on)
+ * ===================================================================== */
+#include "bsp.h"
+#include "main.h"
+
+void BSP_BEEP_Init(void)
+{
+    RCC->APB2ENR |= RCC_APB2ENR_IOPBEN;
+    GPIOB->CRH &= ~(0xFU << 0);
+    GPIOB->CRH |=  (0x1U << 0);        /* push-pull output, 10MHz */
+    GPIOB->ODR &= ~BEEP_PIN;           /* off */
+}
+
+void BEEP_On(void)     { GPIOB->ODR |=  BEEP_PIN; }
+void BEEP_Off(void)    { GPIOB->ODR &= ~BEEP_PIN; }
+void BEEP_Toggle(void) { GPIOB->ODR ^=  BEEP_PIN; }

@@ -20,13 +20,16 @@ void vTaskDht11(void *arg)
 
         int ret = DHT11_Read(&d);
         if (ret == 0) {
-            LCD_UI_SetTH((int)d.temp_int, (int)d.humi_int);  /* P1 显示真实值 */
+            LCD_UI_SetTH((int)d.temp_int, (int)d.humi_int);  /* 界面显示真实值 */
+            LCD_UI_SetDhtOK(1U);                              /* 状态行 DHT11 OK */
             Log("DHT11", "Humi=%u.%u %%  Temp=%u.%u C\r\n",
                 (unsigned)d.humi_int, (unsigned)d.humi_dec,
                 (unsigned)d.temp_int, (unsigned)d.temp_dec);
         } else if (ret == -1) {
+            LCD_UI_SetDhtOK(0U);
             Log("DHT11", "no response (check wiring)\r\n");
         } else {
+            LCD_UI_SetDhtOK(0U);
             Log("DHT11", "checksum error\r\n");
         }
     }

@@ -3,8 +3,9 @@
  *
  * Standard RTOS entry form (same as the reference project):
  *   main() creates ONE main task -> inside a critical section it creates
- *   the 5 subtasks (LED, BEEP, EXT, KEY, DHT11) -> vTaskDelete(NULL).
- *   From then on the FreeRTOS scheduler owns and manages all 5 modules.
+ *   the 5 subtasks (LED, BEEP, EXT, KEY, DHT11) plus the LCD display
+ *   task and the MPU6050 step task -> vTaskDelete(NULL).
+ *   From then on the FreeRTOS scheduler owns and manages all 7 modules.
  * ===================================================================== */
 #include "app_tasks.h"
 #include "app_config.h"
@@ -21,23 +22,24 @@ SemaphoreHandle_t g_semBeep  = NULL;
 SemaphoreHandle_t g_mtxPrint = NULL;
 
 /* ---------------- Task handles ---------------- */
-TaskHandle_t g_hTaskCreate = NULL;
-TaskHandle_t g_hTaskLed    = NULL;
-TaskHandle_t g_hTaskBeep   = NULL;
-TaskHandle_t g_hTaskExti   = NULL;
-TaskHandle_t g_hTaskKey    = NULL;
-TaskHandle_t g_hTaskDht11  = NULL;
-TaskHandle_t g_hTaskLcd    = NULL;
+TaskHandle_t g_hTaskCreate  = NULL;
+TaskHandle_t g_hTaskLed     = NULL;
+TaskHandle_t g_hTaskBeep    = NULL;
+TaskHandle_t g_hTaskExti    = NULL;
+TaskHandle_t g_hTaskKey     = NULL;
+TaskHandle_t g_hTaskDht11   = NULL;
+TaskHandle_t g_hTaskLcd     = NULL;
+TaskHandle_t g_hTaskMpu6050 = NULL;
 
 volatile uint8_t g_ledAction = 0;
 
 /* =====================================================================
- * AppTaskCreate - MAIN TASK: create IPC objects + 5 fixed-priority tasks
+ * AppTaskCreate - MAIN TASK: create IPC objects + 7 fixed-priority tasks
  * ===================================================================== */
 void AppTaskCreate(void *arg)
 {
     (void)arg;
-    BaseType_t xLcdOk;
+    BaseType_t xLcdOk, xMpuOk;
 
     taskENTER_CRITICAL();
 
@@ -55,19 +57,24 @@ void AppTaskCreate(void *arg)
     configASSERT(g_semBeep);
     configASSERT(g_mtxPrint);
 
-    /* The 5 original experiment modules + the new LCD display task */
+    /* The 5 original experiment modules + LCD display + MPU6050 step task */
     xTaskCreate(vTaskLed,   "LED",   STK_TASK_LED,   NULL, PRIO_TASK_LED,   &g_hTaskLed);
     xTaskCreate(vTaskBeep,  "BEEP",  STK_TASK_BEEP,  NULL, PRIO_TASK_BEEP,  &g_hTaskBeep);
     xTaskCreate(vTaskExti,  "EXTI",  STK_TASK_EXTI,  NULL, PRIO_TASK_EXTI,  &g_hTaskExti);
     xTaskCreate(vTaskKey,   "KEY",   STK_TASK_KEY,   NULL, PRIO_TASK_KEY,   &g_hTaskKey);
     xTaskCreate(vTaskDht11, "DHT11", STK_TASK_DHT11, NULL, PRIO_TASK_DHT11, &g_hTaskDht11);
     xLcdOk = xTaskCreate(vTaskLcd, "LCD", STK_TASK_LCD, NULL, PRIO_TASK_LCD, &g_hTaskLcd);
+    xMpuOk = xTaskCreate(vTaskMpu6050, "MPU6050", STK_TASK_MPU6050,
+                         NULL, PRIO_TASK_MPU6050, &g_hTaskMpu6050);
 
     taskEXIT_CRITICAL();
 
-    /* 不再静默失败: 若堆不足导致 LCD 任务没建起来, 串口立刻报出来 */
+    /* 不再静默失败: 若堆不足导致任务没建起来, 串口立刻报出来 */
     if (xLcdOk != pdPASS) {
         USART1_Puts("\r\n[FATAL] LCD task create failed (not enough heap)\r\n");
+    }
+    if (xMpuOk != pdPASS) {
+        USART1_Puts("\r\n[FATAL] MPU6050 task create failed (not enough heap)\r\n");
     }
 
     vTaskDelete(NULL);       /* main task has done its job */

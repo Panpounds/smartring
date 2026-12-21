@@ -34,6 +34,7 @@ extern TaskHandle_t g_hTaskExti;
 extern TaskHandle_t g_hTaskKey;
 extern TaskHandle_t g_hTaskDht11;
 extern TaskHandle_t g_hTaskLcd;
+extern TaskHandle_t g_hTaskMpu6050;
 
 /* ---------- Action code consumed by led_task ---------- */
 extern volatile uint8_t g_ledAction;
@@ -57,6 +58,7 @@ void vTaskExti  (void *arg);   /* exti_task.c  - interrupt experiment */
 void vTaskKey   (void *arg);   /* key_task.c   - K1/K2 experiment */
 void vTaskDht11 (void *arg);   /* dht11_task.c - temperature / humidity */
 void vTaskLcd   (void *arg);   /* lcd_task.c   - P1/P2 UI (6th task) */
+void vTaskMpu6050(void *arg);  /* mpu6050_task.c - IMU 计步 (7th task) */
 
 /* ---------- FreeRTOS hooks ---------- */
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName);

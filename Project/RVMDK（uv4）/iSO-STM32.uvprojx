@@ -588,6 +588,21 @@
               <FilePath>..\..\User\bsp_xpt2046_lcd.h</FilePath>
             </File>
             <File>
+              <FileName>bsp_mpu6050.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\bsp_mpu6050.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_mpu6050.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\User\bsp_mpu6050.h</FilePath>
+            </File>
+            <File>
+              <FileName>mpu6050_task.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\mpu6050_task.c</FilePath>
+            </File>
+            <File>
               <FileName>font_ascii_6x8.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\..\User\font_ascii_6x8.h</FilePath>

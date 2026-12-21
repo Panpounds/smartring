@@ -45,15 +45,17 @@ int main(void)
     /* ---- LCD 开机初始化: 必须在调度器启动之前完成 ----
        之前只在最低优先级的 vTaskLcd 里初始化, 一旦任务创建/调度出意外,
        屏幕就完全没反应。现在上电即完成 FSMC + 背光 + 首屏,
-       后续的数值刷新与 K1 长按切页仍由 RTOS 的 vTaskLcd 任务管理。 */
+       后续的数值刷新与按键/触摸切页仍由 RTOS 的 vTaskLcd 任务管理。 */
     LCD_UI_Init();
     USART1_Puts("LCD ID = ");
     USART1_PutsHex16(ILI9341_ReadID());      /* 期望 0x9341 */
-    LCD_UI_ShowPage(LCD_UI_PAGE_P1);         /* 立即显示 P1 温湿度界面 */
+    LCD_UI_ShowPage(LCD_UI_PAGE_P1);         /* 立即显示 1/3 Smart Band 界面 */
 
-    USART1_Puts("\r\n==== FreeRTOS 6-Task Demo (iSO-STM32) ====\r\n");
-    USART1_Puts("Main task AppTaskCreate -> 6 subtasks: LED BEEP EXTI KEY DHT11 LCD\r\n");
-    USART1_Puts("K1 short: LED, K1 long: LCD page, K2: beep, L/l/B/T over UART\r\n");
+    USART1_Puts("\r\n==== FreeRTOS 7-Task Demo (iSO-STM32) ====\r\n");
+    USART1_Puts("Main task AppTaskCreate -> 7 subtasks: LED BEEP EXTI KEY DHT11 LCD MPU6050\r\n");
+    USART1_Puts("LCD 3 pages: 1/3 Smart Band, 2/3 Motion, 3/3 About\r\n");
+    USART1_Puts("Page: K1 long OR touch [Motion >] [< Back] [About >]\r\n");
+    USART1_Puts("K1 short: LED, K2: beep, L/l/B/T over UART\r\n");
 
     xReturn = xTaskCreate((TaskFunction_t)AppTaskCreate,
                           "AppTaskCreate",

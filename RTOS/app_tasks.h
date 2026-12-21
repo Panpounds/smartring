@@ -33,6 +33,7 @@ extern TaskHandle_t g_hTaskBeep;
 extern TaskHandle_t g_hTaskExti;
 extern TaskHandle_t g_hTaskKey;
 extern TaskHandle_t g_hTaskDht11;
+extern TaskHandle_t g_hTaskLcd;
 
 /* ---------- Action code consumed by led_task ---------- */
 extern volatile uint8_t g_ledAction;
@@ -49,12 +50,13 @@ void App_SerialRxFromISR(uint8_t ch);
 void TriggerLed(uint8_t action);
 void TriggerBeep(void);
 
-/* ---------- The 5 subtasks ---------- */
+/* ---------- The 5 original subtasks + LCD subtask ---------- */
 void vTaskLed   (void *arg);   /* led_task.c   - LED experiment */
 void vTaskBeep  (void *arg);   /* beep_task.c  - BEEP experiment */
 void vTaskExti  (void *arg);   /* exti_task.c  - interrupt experiment */
 void vTaskKey   (void *arg);   /* key_task.c   - K1/K2 experiment */
 void vTaskDht11 (void *arg);   /* dht11_task.c - temperature / humidity */
+void vTaskLcd   (void *arg);   /* lcd_task.c   - P1/P2 UI (6th task) */
 
 /* ---------- FreeRTOS hooks ---------- */
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName);

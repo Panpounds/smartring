@@ -15,6 +15,7 @@
  *   EXT / interrupt     exti_task.c     5
  *   K (K1/K2 key)       key_task.c      4
  *   DHT11               dht11_task.c    3
+ *   LCD (P1/P2 UI)      lcd_task.c      2   <-- 第三步新增
  * ===================================================================== */
 
 /* ---------- Fixed task priorities ---------- */
@@ -24,6 +25,7 @@
 #define PRIO_TASK_EXTI       (5U)
 #define PRIO_TASK_KEY        (4U)
 #define PRIO_TASK_DHT11      (3U)
+#define PRIO_TASK_LCD        (2U)   /* LCD 刷屏耗时, 放最低优先级 */
 
 /* ---------- Stack depth (Word = 4 bytes) ---------- */
 #define STK_TASK_CREATE      (256U)
@@ -32,12 +34,14 @@
 #define STK_TASK_EXTI        (224U)
 #define STK_TASK_KEY         (160U)
 #define STK_TASK_DHT11       (256U)
+#define STK_TASK_LCD         (512U) /* emWin 窗口回调需要较大栈 */
 
 /* ---------- Periods (ms), all based on the RTOS SysTick ---------- */
 #define PERIOD_TICK_MS       (1000U)  /* 1s tick report, replaces delay loop */
 #define PERIOD_DHT11_MS      (2000U)  /* DHT11 sample period */
 #define KEY_DEBOUNCE_MS      (30U)
 #define BEEP_ON_MS           (120U)
+#define K1_LONG_PRESS_MS     (1000U)  /* K1 长按约 1s 切换 LCD 界面 */
 
 /* ---------- Queue lengths ---------- */
 #define Q_EXTI_LEN           (8U)

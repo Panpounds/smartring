@@ -11,6 +11,8 @@
 #include "bsp.h"
 #include "app_tasks.h"
 #include "app_config.h"
+#include "lcd_ui.h"
+#include "bsp_ili9341_lcd.h"
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -22,15 +24,36 @@ __weak void SystemInit(void)
 {
 }
 
+/* LCD 自检: 打印 16 位 ID (不引 stdio, 直接用轮询串口) */
+static void USART1_PutsHex16(uint16_t v)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    char s[9];
+    s[0] = '0'; s[1] = 'x';
+    s[2] = hex[(v >> 12) & 0x0F]; s[3] = hex[(v >> 8) & 0x0F];
+    s[4] = hex[(v >> 4) & 0x0F]; s[5] = hex[v & 0x0F];
+    s[6] = '\r'; s[7] = '\n'; s[8] = '\0';
+    USART1_Puts(s);
+}
+
 int main(void)
 {
     BaseType_t xReturn = pdPASS;
 
     BSP_Init();
 
-    USART1_Puts("\r\n==== FreeRTOS 5-Task Demo (iSO-STM32) ====\r\n");
-    USART1_Puts("Main task AppTaskCreate -> 5 subtasks: LED BEEP EXTI KEY DHT11\r\n");
-    USART1_Puts("K1 toggles LED, K2 beeps, L/l/B/T over UART\r\n");
+    /* ---- LCD 开机初始化: 必须在调度器启动之前完成 ----
+       之前只在最低优先级的 vTaskLcd 里初始化, 一旦任务创建/调度出意外,
+       屏幕就完全没反应。现在上电即完成 FSMC + 背光 + 首屏,
+       后续的数值刷新与 K1 长按切页仍由 RTOS 的 vTaskLcd 任务管理。 */
+    LCD_UI_Init();
+    USART1_Puts("LCD ID = ");
+    USART1_PutsHex16(ILI9341_ReadID());      /* 期望 0x9341 */
+    LCD_UI_ShowPage(LCD_UI_PAGE_P1);         /* 立即显示 P1 温湿度界面 */
+
+    USART1_Puts("\r\n==== FreeRTOS 6-Task Demo (iSO-STM32) ====\r\n");
+    USART1_Puts("Main task AppTaskCreate -> 6 subtasks: LED BEEP EXTI KEY DHT11 LCD\r\n");
+    USART1_Puts("K1 short: LED, K1 long: LCD page, K2: beep, L/l/B/T over UART\r\n");
 
     xReturn = xTaskCreate((TaskFunction_t)AppTaskCreate,
                           "AppTaskCreate",

@@ -8,6 +8,7 @@
 #include "app_tasks.h"
 #include "app_config.h"
 #include "bsp.h"
+#include "lcd_ui.h"          /* 把真实温湿度送到 LCD P1 界面(串口输出保留) */
 
 void vTaskDht11(void *arg)
 {
@@ -19,6 +20,7 @@ void vTaskDht11(void *arg)
 
         int ret = DHT11_Read(&d);
         if (ret == 0) {
+            LCD_UI_SetTH((int)d.temp_int, (int)d.humi_int);  /* P1 显示真实值 */
             Log("DHT11", "Humi=%u.%u %%  Temp=%u.%u C\r\n",
                 (unsigned)d.humi_int, (unsigned)d.humi_dec,
                 (unsigned)d.temp_int, (unsigned)d.temp_dec);

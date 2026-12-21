@@ -27,6 +27,7 @@ TaskHandle_t g_hTaskBeep   = NULL;
 TaskHandle_t g_hTaskExti   = NULL;
 TaskHandle_t g_hTaskKey    = NULL;
 TaskHandle_t g_hTaskDht11  = NULL;
+TaskHandle_t g_hTaskLcd    = NULL;
 
 volatile uint8_t g_ledAction = 0;
 
@@ -36,6 +37,7 @@ volatile uint8_t g_ledAction = 0;
 void AppTaskCreate(void *arg)
 {
     (void)arg;
+    BaseType_t xLcdOk;
 
     taskENTER_CRITICAL();
 
@@ -53,14 +55,20 @@ void AppTaskCreate(void *arg)
     configASSERT(g_semBeep);
     configASSERT(g_mtxPrint);
 
-    /* The 5 experiment modules become 5 subtasks managed by FreeRTOS */
+    /* The 5 original experiment modules + the new LCD display task */
     xTaskCreate(vTaskLed,   "LED",   STK_TASK_LED,   NULL, PRIO_TASK_LED,   &g_hTaskLed);
     xTaskCreate(vTaskBeep,  "BEEP",  STK_TASK_BEEP,  NULL, PRIO_TASK_BEEP,  &g_hTaskBeep);
     xTaskCreate(vTaskExti,  "EXTI",  STK_TASK_EXTI,  NULL, PRIO_TASK_EXTI,  &g_hTaskExti);
     xTaskCreate(vTaskKey,   "KEY",   STK_TASK_KEY,   NULL, PRIO_TASK_KEY,   &g_hTaskKey);
     xTaskCreate(vTaskDht11, "DHT11", STK_TASK_DHT11, NULL, PRIO_TASK_DHT11, &g_hTaskDht11);
+    xLcdOk = xTaskCreate(vTaskLcd, "LCD", STK_TASK_LCD, NULL, PRIO_TASK_LCD, &g_hTaskLcd);
 
     taskEXIT_CRITICAL();
+
+    /* 不再静默失败: 若堆不足导致 LCD 任务没建起来, 串口立刻报出来 */
+    if (xLcdOk != pdPASS) {
+        USART1_Puts("\r\n[FATAL] LCD task create failed (not enough heap)\r\n");
+    }
 
     vTaskDelete(NULL);       /* main task has done its job */
 }

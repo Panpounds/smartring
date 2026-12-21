@@ -31,7 +31,7 @@
 
 /* ---------- Stack and heap ---------- */
 #define configMINIMAL_STACK_SIZE                ((uint16_t)128)
-#define configTOTAL_HEAP_SIZE                   ((size_t)(12 * 1024))
+#define configTOTAL_HEAP_SIZE                   ((size_t)(20 * 1024))
 #define configMAX_TASK_NAME_LEN                 (16U)
 
 /* ---------- Feature switches ---------- */

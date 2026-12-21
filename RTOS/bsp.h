@@ -32,6 +32,7 @@ void BEEP_Toggle(void);
 
 /* key scan (polling, used by key_task as a complement to EXTI) */
 uint8_t BSP_KeyScan(void);            /* 0=none, EVT_KEY1, EVT_KEY2 */
+uint8_t BSP_Key1Pressed(void);        /* 1 = K1 仍被按住 (长按检测用) */
 
 /* serial */
 void USART1_Putc(int ch);

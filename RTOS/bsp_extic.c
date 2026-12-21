@@ -53,3 +53,9 @@ uint8_t BSP_KeyScan(void)
     if (!(GPIOA->IDR & KEY2_PIN)) return EVT_KEY2;
     return 0;
 }
+
+/* K1 电平查询: 长按检测在任务里用 RTOS tick 采样, 不改 EXTI 配置 */
+uint8_t BSP_Key1Pressed(void)
+{
+    return (!(GPIOA->IDR & KEY1_PIN)) ? 1U : 0U;
+}

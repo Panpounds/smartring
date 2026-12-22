@@ -49,13 +49,15 @@ int main(void)
     LCD_UI_Init();
     USART1_Puts("LCD ID = ");
     USART1_PutsHex16(ILI9341_ReadID());      /* 期望 0x9341 */
-    LCD_UI_ShowPage(LCD_UI_PAGE_P1);         /* 立即显示 1/3 Smart Band 界面 */
+    LCD_UI_ShowPage(LCD_UI_PAGE_TIME);       /* 立即显示 1/3 时间+环境界面 */
 
-    USART1_Puts("\r\n==== FreeRTOS 7-Task Demo (iSO-STM32) ====\r\n");
-    USART1_Puts("Main task AppTaskCreate -> 7 subtasks: LED BEEP EXTI KEY DHT11 LCD MPU6050\r\n");
-    USART1_Puts("LCD 3 pages: 1/3 Smart Band, 2/3 Motion, 3/3 About\r\n");
-    USART1_Puts("Page: K1 long OR touch [Motion >] [< Back] [About >]\r\n");
-    USART1_Puts("K1 short: LED, K2: beep, L/l/B/T over UART\r\n");
+    USART1_Puts("\r\n==== FreeRTOS STM32 MONITOR (iSO-STM32) ====\r\n");
+    USART1_Puts("LCD 4 pages: 1/4 Time+Env, 2/4 Status, 3/4 Guide, 4/4 MPU6050\r\n");
+    USART1_Puts("Page switch: K2 short / TPAD1 (PA1) / touch LCD anywhere\r\n");
+    USART1_Puts("MPU6050 soft I2C: SCL=PB6 SDA=PB7, pedometer+SPM+walk/run\r\n");
+    USART1_Puts("UART 115200 8N1: 1 LED ON  2 LED OFF  3 SOS ON  4 SOS OFF  0 ALL OFF\r\n");
+    USART1_Puts("K1 short: SOS ON/OFF; K1 long 1s: backlight; K2: 7-color LED\r\n");
+    USART1_Puts("7-color: R-Y-G-C-B-P-W, 500ms each, OFF at power-up\r\n");
 
     xReturn = xTaskCreate((TaskFunction_t)AppTaskCreate,
                           "AppTaskCreate",

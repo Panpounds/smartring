@@ -39,6 +39,11 @@ extern TaskHandle_t g_hTaskMpu6050;
 /* ---------- Action code consumed by led_task ---------- */
 extern volatile uint8_t g_ledAction;
 
+/* ---------- 全局状态 (app_config.c 定义) ---------- */
+extern volatile uint8_t g_last_key;   /* 最近按键动作码 KEYACT_xxx */
+extern volatile uint8_t g_last_cmd;   /* 最近串口命令字符 */
+extern volatile uint8_t g_sos_on;     /* SOS 蜂鸣器开关 */
+
 /* ---------- Public API ---------- */
 void AppTaskCreate(void *arg);   /* main task: creates 5 subtasks, then deletes itself */
 void Log(const char *tag, const char *fmt, ...);

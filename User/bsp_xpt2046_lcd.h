@@ -74,8 +74,8 @@
 #define TOUCH_HIT_Y0             (200U)
 #define TOUCH_HIT_Y1             (319U)
 
-/* 1 = 整屏任意位置按压都切页 (调试/校准不便时最省事) */
-#define TOUCH_FULLSCREEN         (0U)
+/* 1 = 整屏任意位置按压都切页: 电阻屏校准不便时最灵敏, 不受 AD 映射影响 */
+#define TOUCH_FULLSCREEN         (1U)
 /* 1 = 当 AD 采样无效(映射不可信)时, 只要检测到有效按压也切页,
    保证 "触屏能切页" 一定生效; 想严格限制区域就改成 0。 */
 #define TOUCH_ANY_FALLBACK       (1U)

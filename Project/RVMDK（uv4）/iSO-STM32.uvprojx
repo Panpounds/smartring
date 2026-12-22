@@ -543,6 +543,11 @@
               <FilePath>..\..\RTOS\bsp_dht11.c</FilePath>
             </File>
             <File>
+              <FileName>bsp_rgb.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\bsp_rgb.c</FilePath>
+            </File>
+            <File>
               <FileName>FreeRTOSConfig.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\..\RTOS\FreeRTOSConfig.h</FilePath>
@@ -581,6 +586,16 @@
               <FileName>bsp_xpt2046_lcd.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\User\bsp_xpt2046_lcd.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_tpad.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\bsp_tpad.c</FilePath>
+            </File>
+            <File>
+              <FileName>bsp_rtc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\bsp_rtc.c</FilePath>
             </File>
             <File>
               <FileName>bsp_xpt2046_lcd.h</FileName>
@@ -626,6 +641,16 @@
               <FileName>lcd_task.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\User\lcd_task.c</FilePath>
+            </File>
+            <File>
+              <FileName>pedometer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\User\pedometer.c</FilePath>
+            </File>
+            <File>
+              <FileName>pedometer.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\User\pedometer.h</FilePath>
             </File>
           </Files>
         </Group>

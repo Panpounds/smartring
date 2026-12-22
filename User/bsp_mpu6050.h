@@ -30,11 +30,11 @@
 /* 从 0x3B 连读 14 字节: ACCEL_X/Y/Z(6) + TEMP(2) + GYRO_X/Y/Z(6) */
 
 /* ---------- 计步算法参数 (课堂不要求复杂算法, 晃一下记一步即可) ---------- */
-#define STEP_SAMPLE_MS          (50U)     /* 采样周期 */
+#define STEP_SAMPLE_MS          (20U)     /* 采样周期: 20ms, 不易漏掉短促晃动 */
 #define STEP_BASE_1G            (16384UL) /* ±2g 量程: 16384 LSB/g, 静止基准 */
-#define STEP_THRESHOLD          (3500UL)  /* 合加速度偏离基准的触发阈值 ≈0.21g */
+#define STEP_THRESHOLD          (1200UL)  /* 合加速度偏离基准 ≈0.07g, 轻晃即可计一步 */
 #define STEP_RELEASE_DIV        (2U)      /* 回落到阈值 1/2 才允许下一步 */
-#define STEP_MIN_INTERVAL_MS    (250U)    /* 两次计步最小间隔, 防连计 */
+#define STEP_MIN_INTERVAL_MS    (200U)    /* 两次计步最小间隔, 防连计 */
 
 /* ---------- 六轴原始值 (一次连读 14 字节, 供 Motion 页 raw 显示) ---------- */
 typedef struct {

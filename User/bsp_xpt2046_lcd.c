@@ -102,7 +102,35 @@ void XPT2046_Init(void)
 
 uint8_t XPT2046_IsPressed(void)
 {
-    return (XPT2046_PENIRQ_READ() == XPT2046_PENIRQ_ACTIVE) ? 1U : 0U;
+    static uint8_t s_state = 0U;      /* 0 = 松开, 1 = 按下 */
+    static uint8_t s_cnt   = 0U;      /* 滞回计数器 */
+    int16_t adx = 0, ady = 0;
+    uint8_t pen, adOk, hit;
+
+    /* 两个物理信号任一有效即认为"可能按压", 覆盖板子个体差异:
+       1) PENIRQ(PE4) 低电平 —— 野火官方例程的主判据;
+       2) 软件 SPI 读回的 12 位 AD 值 —— XPT2046 真正的按压数据,
+          真按压时 X/Y 同时落在中间区间, 未按压时接近 0 或满量程。
+       只认单一信号会被"PENIRQ 恒高/恒低"或"AD 读不出"架空,
+       表现为"点屏完全没反应", 故取"或"。 */
+    pen  = (uint8_t)(XPT2046_PENIRQ_READ() == XPT2046_PENIRQ_ACTIVE);
+    adOk = (uint8_t)(XPT2046_ReadRaw(&adx, &ady) &&
+                     (adx > 150) && (adx < 3950) &&
+                     (ady > 150) && (ady < 3950));
+    hit  = (uint8_t)(pen || adOk);
+
+    /* 滞回: 连续 3 次(约 90ms)命中才判按下, 连续 3 次不命中才判松开。
+       偶发总线噪声凑不满连续次数, 不会像早期"无滞回双判据"那样自己跳页;
+       再配合 HitPanel 的按下沿锁存 + Lcd_TrySwitch 的 300ms 冷却,
+       一次物理按压只翻一页。即使某信号恒有效, 也只锁存一次而绝不自跳。 */
+    if (hit) {
+        if (s_cnt < 3U) s_cnt++;
+        if (s_cnt >= 3U) s_state = 1U;
+    } else {
+        if (s_cnt > 0U) s_cnt--;
+        if (s_cnt == 0U) s_state = 0U;
+    }
+    return s_state;
 }
 
 /* 连续采样 5 组, 去掉最大最小值后求平均 (去毛刺) */
@@ -177,27 +205,34 @@ uint8_t XPT2046_HitPanel(uint16_t *x, uint16_t *y)
 {
     static uint8_t s_latched = 0U;
     uint16_t px = 0U, py = 0U;
-    uint8_t ok;
 
     if (!XPT2046_IsPressed()) {
-        s_latched = 0U;
+        s_latched = 0U;       /* 必须松手才复位, 一次按压只切一页 */
         return 0U;
     }
     if (s_latched) return 0U;
     s_latched = 1U;
 
-    ok = XPT2046_ReadScreen(&px, &py);
+#if TOUCH_FULLSCREEN
+    /* 整屏可切: 只读一次坐标供串口打印, 不做任何区域/AD 有效性判定 */
+    (void)XPT2046_ReadScreen(&px, &py);
     if (x) *x = px;
     if (y) *y = py;
+    return 1U;
+#else
+    {
+        uint8_t ok = XPT2046_ReadScreen(&px, &py);
+        if (x) *x = px;
+        if (y) *y = py;
 
-    if (TOUCH_FULLSCREEN) return 1U;
+        /* 映射不可信时兜底: 只要确实按压, 仍允许切页 */
+        if (!ok) return TOUCH_ANY_FALLBACK ? 1U : 0U;
 
-    /* 映射不可信时兜底: 只要确实按压, 仍允许切页 */
-    if (!ok) return TOUCH_ANY_FALLBACK ? 1U : 0U;
-
-    if ((int32_t)px >= (int32_t)TOUCH_HIT_X0 &&
-        (int32_t)px <= (int32_t)TOUCH_HIT_X1 &&
-        (int32_t)py >= (int32_t)TOUCH_HIT_Y0 &&
-        (int32_t)py <= (int32_t)TOUCH_HIT_Y1) return 1U;
-    return 0U;
+        if ((int32_t)px >= (int32_t)TOUCH_HIT_X0 &&
+            (int32_t)px <= (int32_t)TOUCH_HIT_X1 &&
+            (int32_t)py >= (int32_t)TOUCH_HIT_Y0 &&
+            (int32_t)py <= (int32_t)TOUCH_HIT_Y1) return 1U;
+        return 0U;
+    }
+#endif
 }

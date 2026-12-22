@@ -10,8 +10,16 @@
 #include "app_tasks.h"
 #include "app_config.h"
 #include "bsp.h"
+#include "lcd_ui.h"
 #include <stdio.h>
 #include <stdarg.h>
+
+/* ---------------- 全局显示状态 (各任务写, LCD 任务读) ---------------- */
+volatile LCD_UI_State_t g_ui;      /* UI 显示用的状态汇总 */
+volatile uint8_t g_last_key = 0U;  /* 最近按键动作码 KEYACT_xxx */
+volatile uint8_t g_last_cmd = 0U;  /* 最近串口命令字符 */
+volatile uint8_t g_sos_on   = 0U;  /* SOS 蜂鸣器开关: 0=IDLE 1=PLAYING */
+volatile uint8_t g_page_sw_req = 0U; /* K2 短按翻页请求: key_task 置1, lcd_task 消费 */
 
 /* ---------------- Global IPC objects ---------------- */
 QueueHandle_t     g_qExti    = NULL;

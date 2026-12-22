@@ -9,18 +9,18 @@
  *   - gx/gy/gz 送给 2/3 Motion 页显示 GYROSCOPE (raw)
  *   - WHO_AM_I 自检结果决定 1/3 页状态行 MPU6050 OK / ERR
  *
- * 简单计步算法 (三轴合加速度 + 动态阈值 + 峰值状态机 + 不应期):
- *   1) dyn = |ax|+|ay|+|az|, 与静止基准 base 比较得到动态分量 diff
- *   2) diff 超过阈值且距上一步 >=250ms -> 计一步 (peak=1 锁存)
- *   3) diff 回落到阈值一半才解除锁存, 保证一次晃动只算一步
- *   4) 静止时缓慢更新 base, 适应平放/竖放/不同安装姿态
- * 步数通过 LCD_UI_SetSteps() 交给界面, 不直接刷屏 (刷屏只在 LCD 任务)。
+ * 计步算法已独立到 pedometer.c/h:
+ *   - 三轴合加速度 + 动态基准 + 峰值锁存 + 不应期
+ *   - 输出总步数、SPM 步频、WALKING/RUNNING/IDLE
+ *   - 阈值参数集中在 pedometer.h, 调参不用动 I2C 驱动
+ * 步数/步频/状态通过 LCD_UI_SetPedometer() 交给界面, 不直接刷屏。
  * ===================================================================== */
 #include "app_tasks.h"
 #include "app_config.h"
 #include "bsp.h"
 #include "lcd_ui.h"
 #include "bsp_mpu6050.h"
+#include "pedometer.h"
 
 static uint32_t _Abs16(int16_t v)
 {
@@ -30,16 +30,18 @@ static uint32_t _Abs16(int16_t v)
 void vTaskMpu6050(void *arg)
 {
     MPU6050_Raw_t raw;
-    uint32_t dyn, diff, now;
-    uint32_t base = STEP_BASE_1G;
-    uint32_t lastMs = 0U;
-    uint32_t steps = 0U;
-    uint8_t peak = 0U, id;
+    Pedometer_Info_t info;
+    uint32_t dyn;
+    uint32_t prevSteps;
+    uint8_t id;
 
     (void)arg;
 
+    /* 软件 I2C 底层完全沿用原驱动, 这里只加计步模块 */
     MPU6050_Init();                 /* PB6/PB7 软件 I2C + 6050 上电配置 */
+    Pedometer_Init();
     id = MPU6050_WhoAmI();
+    Pedometer_SetOnline(id == MPU6050_WHO_AM_I_VAL ? 1U : 0U);
     LCD_UI_SetMpuOK(id == MPU6050_WHO_AM_I_VAL);
     if (id == MPU6050_WHO_AM_I_VAL) {
         Log("MPU6050", "ID = 0x68 OK (soft I2C PB6/PB7)\r\n");
@@ -49,31 +51,27 @@ void vTaskMpu6050(void *arg)
 
     for (;;) {
         if (MPU6050_ReadRaw(&raw)) {
-            dyn  = _Abs16(raw.ax) + _Abs16(raw.ay) + _Abs16(raw.az);
-            diff = (dyn > base) ? (dyn - base) : (base - dyn);
-            now  = BSP_GetTickMs();
+            dyn = _Abs16(raw.ax) + _Abs16(raw.ay) + _Abs16(raw.az);
 
-            /* 六轴原始值交给界面, 由 2/3 Motion 页刷新时显示 */
+            /* 六轴原始值交给界面, 由 Motion 页刷新时显示 */
             LCD_UI_SetMotion(raw.ax, raw.ay, raw.az,
                              raw.gx, raw.gy, raw.gz);
 
-            if (!peak && diff > STEP_THRESHOLD &&
-                (now - lastMs) >= STEP_MIN_INTERVAL_MS) {
-                peak   = 1U;
-                lastMs = now;
-                steps++;
-                LCD_UI_SetSteps(steps);
-                Log("STEP", "count=%lu\r\n", (unsigned long)steps);
-            } else if (peak && diff < STEP_THRESHOLD / STEP_RELEASE_DIV) {
-                peak = 0U;          /* 松开/静止后才允许下一步 */
-            }
+            /* 计步算法独立模块: 内部完成阈值、回滞、步频、走/跑判断 */
+            Pedometer_Get(&info);
+            prevSteps = info.steps;
+            Pedometer_Update(dyn);
+            Pedometer_Get(&info);
 
-            /* 静止时自适应基准 (一阶低通), 适应不同摆放姿态 */
-            if (diff < STEP_THRESHOLD / 4U) {
-                base = (base * 15U + dyn) / 16U;
+            LCD_UI_SetSteps(info.steps);
+            LCD_UI_SetPedometer(info.steps, info.cadence,
+                                info.activity, info.online);
+
+            if (info.steps != prevSteps) {
+                Log("STEP", "count=%lu\r\n", (unsigned long)info.steps);
             }
         }
 
-        vTaskDelay(pdMS_TO_TICKS(STEP_SAMPLE_MS));
+        vTaskDelay(pdMS_TO_TICKS(PEDO_SAMPLE_MS));
     }
 }

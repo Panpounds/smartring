@@ -72,7 +72,7 @@ static void ILI9341_FSMC_Config(void)
 
     timing.FSMC_AddressSetupTime      = 0x01;
     timing.FSMC_AddressHoldTime       = 0x00;
-    timing.FSMC_DataSetupTime         = 0x08;  /* 放宽, 保证读 ID 稳定 */
+    timing.FSMC_DataSetupTime         = 0x04;  /* DATAST=4, 按需求规格 */
     timing.FSMC_BusTurnAroundDuration = 0x00;
     timing.FSMC_CLKDivision           = 0x00;
     timing.FSMC_DataLatency           = 0x00;
@@ -250,7 +250,7 @@ void ILI9341_GramScan(uint8_t mode)
         case 1: madctl = 0x48; s_xsize = 240; s_ysize = 320; break; /* 竖屏: 水平镜像+BGR */
         case 2: madctl = 0x88; s_xsize = 240; s_ysize = 320; break; /* 竖屏: 垂直镜像+BGR */
         case 3: madctl = 0x00; s_xsize = 240; s_ysize = 320; break; /* 竖屏: 正常, RGB (默认) */
-        case 4: madctl = 0xC8; s_xsize = 240; s_ysize = 320; break; /* 竖屏: 180度+BGR */
+        case 4: madctl = 0xC8; s_xsize = 240; s_ysize = 320; break; /* 竖屏: 本板实际正常方向(MY+MX+BGR) */
         case 5: madctl = 0x68; s_xsize = 320; s_ysize = 240; break; /* 横屏+BGR */
         case 6: madctl = 0x20; s_xsize = 320; s_ysize = 240; break; /* 横屏(驱动原默认) */
         case 7: madctl = 0xA0; s_xsize = 320; s_ysize = 240; break;

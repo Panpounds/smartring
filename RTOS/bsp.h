@@ -38,6 +38,9 @@ uint8_t BSP_Key1Pressed(void);        /* 1 = K1 仍被按住 (长按检测用) *
 void USART1_Putc(int ch);
 void USART1_Puts(const char *s);
 
+/* RTC (bsp_rtc.c) */
+#include "bsp_rtc.h"
+
 /* DHT11 1-wire read */
 typedef struct {
     uint8_t humi_int;

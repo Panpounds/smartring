@@ -11,6 +11,7 @@
 #include "main.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "bsp_rgb.h"   /* 七色灯 GPIO 初始化 */
 
 /* CMSIS V1.30 (2009) shipped with this teaching project has no DWT_Type,
    so map the Data Watchpoint cycle counter registers by address. */
@@ -51,11 +52,13 @@ void BSP_Init(void)
 {
     Clock_Init();
     DWT_Init();
-    BSP_LED_Init();
+    /* PC13 已改作 KEY2 输入, 不再初始化板载单灯输出(避免抢脚) */
     BSP_BEEP_Init();
     BSP_Key_Init();
     BSP_USART1_Init();
     BSP_DHT11_Init();
+    RTC_Init();           /* 内部 RTC: LSE/LSI 回退, BKP 保持走时 */
+    RGB_GPIO_Init();      /* 七色灯 PB5/PB0/PB1, 上电全灭, 等 K2 开启 */
 }
 
 void BSP_DelayMs(uint32_t ms)
